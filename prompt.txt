@@ -1,0 +1,13 @@
+Create a single-file web app named index.html for a fun, mobile-friendly "Spin the Wheel" Travel Decision Picker. 
+
+Include these features:
+1. A colorful, interactive spinning wheel drawn on an HTML canvas with smooth easing and a pointer arrow at the top.
+2. A big "Spin!" button that spins the wheel randomly, plays a subtle celebratory confetti burst when it lands, and displays the winning choice in a clear banner.
+3. A pre-loaded list of 6 fun travel dinner/activity ideas (e.g., Street Food Market, Cozy Local Cafe, Sunset Viewpoint, Hidden Speakeasy, Local Museum, Spontaneous Walk).
+4. An editable list panel where I can add new options, delete existing ones, or click "Load Defaults" to reset.
+5. Save my custom list to localStorage so it persists when I refresh the page.
+6. Clean, modern dark-mode styling that looks great on an iPad screen in portrait or landscape.
+
+Do not use any external build tools or frameworks—just plain HTML, CSS, and JavaScript inside index.html. After creating it, tell me how to preview it.
+
+The ticking sound isn't playing on iPad Safari. Update index.html to create and resume the AudioContext directly inside the Spin button click handler, and make the tick volume slightly louder.
