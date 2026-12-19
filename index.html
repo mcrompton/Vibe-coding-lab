@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Spin the Wheel - Travel Decision Picker</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080d1a;
+      --panel: rgba(20, 28, 48, 0.92);
+      --panel-strong: #171f34;
+      --text: #f7f8ff;
+      --muted: #aab3ca;
+      --accent: #ffcc66;
+      --accent-strong: #ff9e64;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      font-family: Inter, ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(92, 70, 180, 0.24), transparent 28rem),
+        radial-gradient(circle at 90% 80%, rgba(24, 151, 154, 0.16), transparent 26rem),
+        var(--bg);
+    }
+
+    .app {
+      width: min(1180px, 100%);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: clamp(18px, 3vw, 36px);
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.75fr);
+      gap: clamp(18px, 3vw, 34px);
+      align-items: center;
+    }
+
+    .wheel-side {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .title {
+      margin: 0 0 8px;
+      text-align: center;
+      font-size: clamp(1.8rem, 4vw, 3.2rem);
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 0 0 clamp(10px, 2vw, 18px);
+      color: var(--muted);
+      text-align: center;
+      font-size: clamp(0.82rem, 1.8vw, 1rem);
+    }
+
+    .wheel-wrap {
+      position: relative;
+      width: min(72vh, 64vw, 590px);
+      aspect-ratio: 1;
+      filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.34));
+    }
+
+    #wheel {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .pointer {
+      position: absolute;
+      z-index: 3;
+      top: -2px;
+      left: 50%;
+      width: 54px;
+      height: 68px;
+      transform: translateX(-50%);
+      filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.38));
+      pointer-events: none;
+    }
+
+    .pointer::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      width: 54px;
+      height: 54px;
+      transform: translateX(-50%) rotate(45deg);
+      border-radius: 10px 10px 10px 3px;
+      background: linear-gradient(145deg, #ffe69a, #ff8c57);
+      border: 5px solid #fff5cf;
+    }
+
+    .pointer::after {
+      content: "";
+      position: absolute;
+      z-index: 2;
+      left: 50%;
+      top: 5px;
+      width: 13px;
+      height: 13px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: #fff8d8;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+    }
+
+    .controls {
+      width: min(72vh, 64vw, 590px);
+      margin-top: clamp(14px, 2.5vh, 24px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    #spinButton {
+      min-height: 68px;
+      border: 0;
+      border-radius: 22px;
+      cursor: pointer;
+      color: #1b1730;
+      background: linear-gradient(135deg, #ffe58d 0%, #ffb86b 58%, #ff8e62 100%);
+      box-shadow: 0 12px 28px rgba(255, 158, 100, 0.22), inset 0 1px rgba(255, 255, 255, 0.62);
+      font-size: clamp(1.25rem, 2.5vw, 1.65rem);
+      font-weight: 850;
+      letter-spacing: 0.02em;
+      transition: transform 150ms ease, filter 150ms ease;
+    }
+
+    #spinButton:hover { filter: brightness(1.06); }
+    #spinButton:active { transform: scale(0.985); }
+    #spinButton:disabled {
+      cursor: wait;
+      filter: saturate(0.55);
+      opacity: 0.72;
+    }
+
+    .winner {
+      min-height: 62px;
+      display: grid;
+      place-items: center;
+      padding: 10px 18px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(17, 24, 42, 0.82);
+      text-align: center;
+      color: var(--muted);
+      font-size: clamp(0.9rem, 2vw, 1.05rem);
+      backdrop-filter: blur(12px);
+    }
+
+    .winner strong {
+      display: block;
+      margin-top: 2px;
+      color: var(--text);
+      font-size: clamp(1.15rem, 2.5vw, 1.4rem);
+    }
+
+    .winner.pop { animation: winnerPop 480ms cubic-bezier(.2,.8,.2,1); }
+    @keyframes winnerPop {
+      0% { transform: scale(0.94); }
+      55% { transform: scale(1.025); }
+      100% { transform: scale(1); }
+    }
+
+    .editor {
+      align-self: stretch;
+      min-height: min(700px, calc(100vh - 72px));
+      min-height: min(700px, calc(100dvh - 72px));
+      display: flex;
+      flex-direction: column;
+      padding: clamp(18px, 2.5vw, 26px);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      background: var(--panel);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(16px);
+    }
+
+    .editor h2 {
+      margin: 0 0 16px;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+
+    .mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      padding: 5px;
+      margin: 0 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: rgba(8, 13, 26, 0.55);
+    }
+
+    .mode-button {
+      min-height: 42px;
+      border: 0;
+      border-radius: 11px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 750;
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .mode-button[aria-pressed="true"] {
+      background: linear-gradient(135deg, rgba(255, 229, 141, 0.2), rgba(255, 142, 98, 0.16));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(255, 204, 102, 0.2);
+    }
+
+    .add-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 48px;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    input {
+      width: 100%;
+      min-width: 0;
+      height: 48px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      outline: none;
+      background: rgba(8, 13, 26, 0.68);
+      color: var(--text);
+      padding: 0 13px;
+      font: inherit;
+    }
+
+    input:focus {
+      border-color: rgba(255, 204, 102, 0.62);
+      box-shadow: 0 0 0 3px rgba(255, 204, 102, 0.08);
+    }
+
+    .add-button {
+      border: 0;
+      border-radius: 14px;
+      cursor: pointer;
+      background: #fff1bb;
+      color: #25213a;
+      font-size: 1.45rem;
+      font-weight: 800;
+    }
+
+    .options {
+      min-height: 140px;
+      overflow-y: auto;
+      margin: 0 -4px;
+      padding: 0 4px;
+      scrollbar-width: thin;
+      scrollbar-color: #485268 transparent;
+    }
+
+    .option {
+      display: grid;
+      grid-template-columns: 12px minmax(0, 1fr) 34px;
+      align-items: center;
+      gap: 10px;
+      min-height: 52px;
+      padding: 7px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .option-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.95rem;
+    }
+
+    .delete-button {
+      width: 34px;
+      height: 34px;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+      background: transparent;
+      color: #aab3ca;
+      font-size: 1.15rem;
+      transition: color 150ms, background 150ms;
+    }
+
+    .delete-button:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .defaults-button {
+      width: 100%;
+      min-height: 46px;
+      margin-top: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.055);
+      color: var(--text);
+      font: inherit;
+      font-weight: 750;
+    }
+
+    #confetti {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    @media (max-width: 760px), (orientation: portrait) and (max-height: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+        align-items: start;
+        padding: 14px 14px 24px;
+      }
+
+      .title { margin-top: 2px; }
+      .subtitle { margin-bottom: 6px; }
+
+      .wheel-wrap {
+        width: min(54vh, calc(100vw - 40px), 520px);
+      }
+
+      .controls {
+        width: min(54vh, calc(100vw - 40px), 520px);
+        margin-top: 10px;
+      }
+
+      #spinButton { min-height: 58px; border-radius: 18px; }
+
+      .winner {
+        min-height: 54px;
+        border-radius: 14px;
+      }
+
+      .editor {
+        min-height: 0;
+        border-radius: 22px;
+      }
+
+      .options { max-height: 220px; }
+    }
+
+    @media (orientation: portrait) and (max-height: 700px) {
+      .wheel-wrap { width: min(48vh, calc(100vw - 40px), 420px); }
+      .controls { width: min(48vh, calc(100vw - 40px), 420px); }
+      .title { font-size: 1.65rem; }
+      .subtitle { display: none; }
+    }
+
+    @media (orientation: landscape) and (max-height: 700px) {
+      .app {
+        grid-template-columns: minmax(0, 1.5fr) minmax(260px, 0.7fr);
+        padding: 12px 18px;
+      }
+      .wheel-wrap {
+        width: min(82vh, 56vw, 510px);
+      }
+      .controls {
+        width: min(82vh, 56vw, 510px);
+        margin-top: 8px;
+        grid-template-columns: 0.9fr 1.1fr;
+      }
+      #spinButton { min-height: 54px; }
+      .winner { min-height: 54px; }
+      .editor { min-height: calc(100vh - 24px); min-height: calc(100dvh - 24px); }
+      .title { font-size: 2rem; }
+      .subtitle { margin-bottom: 6px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .winner.pop { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <main class="app">
+    <section class="wheel-side" aria-label="Travel wheel">
+      <h1 class="title">Where next?</h1>
+      <p class="subtitle">Spin for tonight's travel adventure</p>
+
+      <div class="wheel-wrap">
+        <div class="pointer" aria-hidden="true"></div>
+        <canvas id="wheel" aria-label="Spinning travel choice wheel"></canvas>
+      </div>
+
+      <div class="controls">
+        <button id="spinButton" type="button">Spin!</button>
+        <div id="winner" class="winner" aria-live="polite">Waiting for a little adventure...</div>
+      </div>
+    </section>
+
+    <aside class="editor" aria-label="Edit wheel choices">
+      <h2>Wheel choices</h2>
+      <div class="mode-toggle" role="group" aria-label="Wheel category">
+        <button id="activitiesMode" class="mode-button" type="button" aria-pressed="true">Activities</button>
+        <button id="dinnerMode" class="mode-button" type="button" aria-pressed="false">Dinner</button>
+      </div>
+      <form id="addForm" class="add-row">
+        <input id="newOption" type="text" maxlength="36" placeholder="Add a new idea..." aria-label="New wheel option">
+        <button class="add-button" type="submit" aria-label="Add option">+</button>
+      </form>
+      <div id="options" class="options"></div>
+      <button id="defaultsButton" class="defaults-button" type="button">Load Defaults</button>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      const DEFAULTS = {
+        activities: [
+          "Sunset Viewpoint",
+          "Local Museum",
+          "Spontaneous Walk",
+          "Scenic Bike Ride",
+          "Live Music",
+          "Explore a New Neighborhood"
+        ],
+        dinner: [
+        "Street Food Market",
+        "Cozy Local Cafe",
+        "Hidden Speakeasy",
+          "Rooftop Restaurant",
+          "Local Noodle Bar",
+          "Seafood by the Water"
+        ]
+      };
+      const LEGACY_STORAGE_KEY = "travelWheelOptions";
+      const STORAGE_KEY = "travelWheelOptionsByMode";
+      const COLORS = ["#6155A6", "#EA7B79", "#E9B44C", "#43A7A0", "#6B8FD6", "#B76DA8", "#8DBA63", "#D67D55", "#4D9EAD", "#9974C4"];
+
+      const wheelCanvas = document.getElementById("wheel");
+      const wheelCtx = wheelCanvas.getContext("2d");
+      const confettiCanvas = document.getElementById("confetti");
+      const confettiCtx = confettiCanvas.getContext("2d");
+      const spinButton = document.getElementById("spinButton");
+      const winner = document.getElementById("winner");
+      const optionsEl = document.getElementById("options");
+      const addForm = document.getElementById("addForm");
+      const newOption = document.getElementById("newOption");
+      const defaultsButton = document.getElementById("defaultsButton");
+      const activitiesMode = document.getElementById("activitiesMode");
+      const dinnerMode = document.getElementById("dinnerMode");
+
+      let mode = "activities";
+      const savedOptions = loadOptions();
+      let options = savedOptions[mode];
+      let rotation = 0;
+      let spinning = false;
+      let confettiParticles = [];
+      let audioContext;
+      let lastTickIndex = 0;
+
+      function loadOptions() {
+        const loaded = {
+          activities: [...DEFAULTS.activities],
+          dinner: [...DEFAULTS.dinner]
+        };
+        let savedByMode;
+        try {
+          savedByMode = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          for (const category of Object.keys(DEFAULTS)) {
+            if (isValidOptions(savedByMode?.[category])) {
+              loaded[category] = [...new Set(savedByMode[category].map(item => item.trim()).filter(Boolean))];
+            }
+          }
+        } catch (_) {}
+        if (!isValidOptions(savedByMode?.dinner)) {
+          try {
+            const legacy = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY));
+            if (isValidOptions(legacy)) {
+              loaded.dinner = [...new Set(legacy.map(item => item.trim()).filter(Boolean))];
+            }
+          } catch (_) {}
+        }
+        return loaded;
+      }
+
+      function isValidOptions(value) {
+        return Array.isArray(value) &&
+          value.every(item => typeof item === "string" && item.trim());
+      }
+
+      function saveOptions() {
+        savedOptions[mode] = options;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedOptions));
+      }
+
+      function setMode(nextMode) {
+        if (spinning || mode === nextMode) return;
+        mode = nextMode;
+        options = savedOptions[mode];
+        activitiesMode.setAttribute("aria-pressed", String(mode === "activities"));
+        dinnerMode.setAttribute("aria-pressed", String(mode === "dinner"));
+        newOption.placeholder = mode === "dinner" ? "Add a dinner idea..." : "Add an activity...";
+        newOption.setAttribute("aria-label", mode === "dinner" ? "New dinner option" : "New activity option");
+        renderOptions();
+        drawWheel();
+        winner.textContent = mode === "dinner" ? "Pick a place to eat..." : "Pick your next activity...";
+      }
+
+      function resizeWheel() {
+        const rect = wheelCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        wheelCanvas.width = Math.round(rect.width * dpr);
+        wheelCanvas.height = Math.round(rect.height * dpr);
+        drawWheel();
+      }
+
+      function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+        const words = text.split(/\s+/);
+        const lines = [];
+        let line = "";
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            lines.push(line);
+            line = word;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+
+        const startY = y - ((lines.length - 1) * lineHeight) / 2;
+        lines.forEach((part, index) => ctx.fillText(part, x, startY + index * lineHeight));
+      }
+
+      function drawWheel() {
+        const size = wheelCanvas.width;
+        if (!size) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cx = size / 2;
+        const cy = size / 2;
+        const radius = size * 0.465;
+        wheelCtx.clearRect(0, 0, size, size);
+
+        if (!options.length) {
+          wheelCtx.beginPath();
+          wheelCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+          wheelCtx.fillStyle = "#242d43";
+          wheelCtx.fill();
+          wheelCtx.fillStyle = "#aab3ca";
+          wheelCtx.font = `700 ${size * 0.034}px system-ui`;
+          wheelCtx.textAlign = "center";
+          wheelCtx.textBaseline = "middle";
+          wheelCtx.fillText("Add an option", cx, cy);
+          return;
+        }
+
+        const arc = (Math.PI * 2) / options.length;
+        for (let i = 0; i < options.length; i++) {
+          const start = i * arc - Math.PI / 2 + rotation;
+          const end = start + arc;
+          wheelCtx.beginPath();
+          wheelCtx.moveTo(cx, cy);
+          wheelCtx.arc(cx, cy, radius, start, end);
+          wheelCtx.closePath();
+          wheelCtx.fillStyle = COLORS[i % COLORS.length];
+          wheelCtx.fill();
+          wheelCtx.strokeStyle = "rgba(255,255,255,0.16)";
+          wheelCtx.lineWidth = Math.max(1, size * 0.004);
+          wheelCtx.stroke();
+
+          wheelCtx.save();
+          wheelCtx.translate(cx, cy);
+          wheelCtx.rotate(start + arc / 2);
+          wheelCtx.textAlign = "right";
+          wheelCtx.textBaseline = "middle";
+          wheelCtx.fillStyle = "#fff";
+          wheelCtx.shadowColor = "rgba(0,0,0,0.22)";
+          wheelCtx.shadowBlur = size * 0.008;
+          const fontSize = Math.max(size * 0.022, Math.min(size * 0.034, 34 * dpr));
+          wheelCtx.font = `800 ${fontSize}px system-ui`;
+          wrapText(wheelCtx, options[i], radius * 0.82, 0, radius * 0.58, fontSize * 1.12);
+          wheelCtx.restore();
+        }
+
+        wheelCtx.beginPath();
+        wheelCtx.arc(cx, cy, radius * 0.14, 0, Math.PI * 2);
+        wheelCtx.fillStyle = "#fff7df";
+        wheelCtx.fill();
+        wheelCtx.lineWidth = size * 0.012;
+        wheelCtx.strokeStyle = "#252b40";
+        wheelCtx.stroke();
+
+        wheelCtx.beginPath();
+        wheelCtx.arc(cx, cy, radius * 0.045, 0, Math.PI * 2);
+        wheelCtx.fillStyle = "#ffb86b";
+        wheelCtx.fill();
+      }
+
+      function renderOptions() {
+        optionsEl.replaceChildren();
+        options.forEach((option, index) => {
+          const row = document.createElement("div");
+          row.className = "option";
+
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          dot.style.color = COLORS[index % COLORS.length];
+          dot.style.background = COLORS[index % COLORS.length];
+
+          const name = document.createElement("span");
+          name.className = "option-name";
+          name.textContent = option;
+          name.title = option;
+
+          const remove = document.createElement("button");
+          remove.className = "delete-button";
+          remove.type = "button";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", `Delete ${option}`);
+          remove.addEventListener("click", () => {
+            if (spinning) return;
+            options.splice(index, 1);
+            saveOptions();
+            renderOptions();
+            drawWheel();
+          });
+
+          row.append(dot, name, remove);
+          optionsEl.append(row);
+        });
+      }
+
+      function normalizeAngle(angle) {
+        const full = Math.PI * 2;
+        return ((angle % full) + full) % full;
+      }
+
+      function playWheelTick(context) {
+        const now = context.currentTime;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(1350, now);
+        oscillator.frequency.exponentialRampToValueAtTime(720, now + 0.035);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.4, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(now);
+        oscillator.stop(now + 0.055);
+      }
+
+      function spin() {
+        if (spinning) return;
+        if (!options.length) {
+          winner.innerHTML = "Add at least one choice";
+          newOption.focus();
+          return;
+        }
+
+        spinning = true;
+        spinButton.disabled = true;
+        winner.textContent = "Choosing...";
+        const context = audioContext;
+
+        const index = Math.floor(Math.random() * options.length);
+        const arc = (Math.PI * 2) / options.length;
+        const target = normalizeAngle(-(index * arc + arc / 2));
+        const current = normalizeAngle(rotation);
+        const alignment = normalizeAngle(target - current);
+        const extraTurns = 5 + Math.floor(Math.random() * 3);
+        const from = rotation;
+        const to = rotation + extraTurns * Math.PI * 2 + alignment;
+        lastTickIndex = Math.floor(from / arc);
+        const duration = 4300 + Math.random() * 700;
+        const startTime = performance.now();
+
+        function easeOutQuint(t) {
+          return 1 - Math.pow(1 - t, 5);
+        }
+
+        function animate(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          rotation = from + (to - from) * easeOutQuint(progress);
+          const tickIndex = Math.floor(rotation / arc);
+          if (tickIndex > lastTickIndex) {
+            if (context?.state === "running") {
+              for (let tick = lastTickIndex; tick < tickIndex; tick++) playWheelTick(context);
+            }
+            lastTickIndex = tickIndex;
+          }
+          drawWheel();
+
+          if (progress < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            rotation = normalizeAngle(to);
+            drawWheel();
+            spinning = false;
+            spinButton.disabled = false;
+            winner.classList.remove("pop");
+            void winner.offsetWidth;
+            winner.innerHTML = `You should try <strong>${escapeHTML(options[index])}</strong>`;
+            winner.classList.add("pop");
+            burstConfetti();
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      function escapeHTML(value) {
+        const div = document.createElement("div");
+        div.textContent = value;
+        return div.innerHTML;
+      }
+
+      function resizeConfetti() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        confettiCanvas.width = Math.round(innerWidth * dpr);
+        confettiCanvas.height = Math.round(innerHeight * dpr);
+        confettiCanvas.style.width = `${innerWidth}px`;
+        confettiCanvas.style.height = `${innerHeight}px`;
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function burstConfetti() {
+        resizeConfetti();
+        const colors = ["#ffe58d", "#ff8e62", "#43a7a0", "#7e83dd", "#ea7b79", "#f7f8ff"];
+        const originX = innerWidth / 2;
+        const originY = Math.min(innerHeight * 0.28, 250);
+
+        confettiParticles = Array.from({ length: 110 }, () => {
+          const angle = -Math.PI + Math.random() * Math.PI;
+          const speed = 5 + Math.random() * 8;
+          return {
+            x: originX,
+            y: originY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 3,
+            gravity: 0.12 + Math.random() * 0.08,
+            drag: 0.985,
+            size: 5 + Math.random() * 7,
+            rotation: Math.random() * Math.PI,
+            spin: (Math.random() - 0.5) * 0.24,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1
+          };
+        });
+        requestAnimationFrame(updateConfetti);
+      }
+
+      function updateConfetti() {
+        confettiCtx.clearRect(0, 0, innerWidth, innerHeight);
+        confettiParticles = confettiParticles.filter(p => p.life > 0);
+
+        for (const p of confettiParticles) {
+          p.vx *= p.drag;
+          p.vy = p.vy * p.drag + p.gravity;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rotation += p.spin;
+          p.life -= 0.009;
+
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rotation);
+          confettiCtx.globalAlpha = Math.max(0, p.life);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+          confettiCtx.restore();
+        }
+
+        if (confettiParticles.length) requestAnimationFrame(updateConfetti);
+        else confettiCtx.clearRect(0, 0, innerWidth, innerHeight);
+      }
+
+      addForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const value = newOption.value.trim();
+        if (!value || spinning) return;
+        if (!options.some(option => option.toLowerCase() === value.toLowerCase())) {
+          options.push(value);
+          saveOptions();
+          renderOptions();
+          drawWheel();
+        }
+        newOption.value = "";
+        newOption.focus();
+      });
+
+      defaultsButton.addEventListener("click", () => {
+        if (spinning) return;
+        options = [...DEFAULTS[mode]];
+        saveOptions();
+        renderOptions();
+        drawWheel();
+        winner.textContent = "Defaults loaded";
+      });
+
+      activitiesMode.addEventListener("click", () => setMode("activities"));
+      dinnerMode.addEventListener("click", () => setMode("dinner"));
+      spinButton.addEventListener("click", () => {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioContext ??= new AudioContextClass();
+          if (audioContext.state !== "running") {
+            audioContext.resume().catch(error => {
+              console.error("Wheel audio could not be enabled:", error);
+            });
+          }
+        }
+        spin();
+      });
+
+      window.addEventListener("resize", () => {
+        resizeWheel();
+        resizeConfetti();
+      });
+
+      renderOptions();
+      resizeWheel();
+      resizeConfetti();
+    })();
+  </script>
+</body>
+</html>
