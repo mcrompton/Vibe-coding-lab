@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Five Letter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --surface: #1b1e24;
+      --tile: #242831;
+      --tile-border: #3a3f49;
+      --text: #f7f7f8;
+      --muted: #aeb3bd;
+      --key: #4a4f59;
+      --key-dark: #343841;
+      --green: #538d58;
+      --yellow: #b59f3a;
+      --gray: #3a3a3c;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: Inter, ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(83, 141, 88, 0.08), transparent 24rem),
+        var(--bg);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .app {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    header {
+      height: 58px;
+      display: grid;
+      grid-template-columns: 58px 1fr 58px;
+      align-items: center;
+      border-bottom: 1px solid #30343c;
+      padding: env(safe-area-inset-top) 10px 0;
+    }
+
+    .title {
+      margin: 0;
+      text-align: center;
+      font-size: 1.25rem;
+      font-weight: 850;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .icon-button {
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 50%;
+      color: var(--muted);
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+    }
+
+    .icon-button:active { background: rgba(255,255,255,0.07); }
+
+    main {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 8px;
+    }
+
+    .board-wrap {
+      width: 100%;
+      flex: 1;
+      min-height: 320px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .board {
+      width: min(72vw, 330px);
+      height: min(73vh, 396px);
+      max-height: 396px;
+      display: grid;
+      grid-template-rows: repeat(6, 1fr);
+      gap: clamp(5px, 1.2vh, 7px);
+      padding: 8px 0;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: clamp(5px, 1.2vh, 7px);
+    }
+
+    .tile {
+      aspect-ratio: 1;
+      min-width: 0;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--tile-border);
+      border-radius: 7px;
+      background: var(--tile);
+      font-size: clamp(1.55rem, 7vw, 2rem);
+      font-weight: 850;
+      line-height: 1;
+      text-transform: uppercase;
+      transform-style: preserve-3d;
+    }
+
+    .tile.filled {
+      border-color: #697080;
+      animation: pop 100ms ease-out;
+    }
+
+    .tile.reveal { animation: flip 550ms ease forwards; }
+    .tile.correct { border-color: var(--green); background: var(--green); }
+    .tile.present { border-color: var(--yellow); background: var(--yellow); }
+    .tile.absent { border-color: var(--gray); background: var(--gray); }
+
+    .tile.shake { animation: shake 380ms ease; }
+
+    @keyframes pop {
+      50% { transform: scale(1.08); }
+    }
+
+    @keyframes flip {
+      0% { transform: rotateX(0); }
+      45% { transform: rotateX(90deg); }
+      55% { transform: rotateX(90deg); }
+      100% { transform: rotateX(0); }
+    }
+
+    @keyframes shake {
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+
+    .keyboard {
+      width: min(100%, 560px);
+      display: grid;
+      gap: 7px;
+      padding-bottom: calc(6px + env(safe-area-inset-bottom));
+      touch-action: manipulation;
+    }
+
+    .key-row {
+      display: flex;
+      justify-content: center;
+      gap: clamp(4px, 1.2vw, 7px);
+    }
+
+    .key {
+      height: clamp(48px, 7.5vh, 58px);
+      min-width: 0;
+      flex: 1;
+      max-width: 48px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--key);
+      color: var(--text);
+      font: inherit;
+      font-size: clamp(0.78rem, 3.5vw, 1rem);
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: inset 0 -2px rgba(0,0,0,0.12);
+    }
+
+    .key.wide { flex: 1.55; max-width: 74px; font-size: 0.72rem; }
+    .key:active { transform: translateY(1px); filter: brightness(1.12); }
+    .key.correct { background: var(--green); }
+    .key.present { background: var(--yellow); }
+    .key.absent { background: var(--key-dark); color: #a6a8ad; }
+
+    .toast {
+      position: fixed;
+      z-index: 20;
+      left: 50%;
+      top: 72px;
+      max-width: calc(100% - 32px);
+      transform: translate(-50%, -12px);
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: #f4f4f5;
+      color: #18191d;
+      font-size: 0.9rem;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: 180ms ease;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(0,0,0,0.68);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: min(92vw, 420px);
+      border: 1px solid #3a3f49;
+      border-radius: 20px;
+      background: var(--surface);
+      padding: 22px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      text-align: center;
+      transform: translateY(10px) scale(0.98);
+      transition: transform 180ms ease;
+    }
+
+    .modal-backdrop.open .modal { transform: translateY(0) scale(1); }
+
+    .modal h2 {
+      margin: 0 0 18px;
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      min-height: 74px;
+      display: grid;
+      align-content: center;
+      gap: 4px;
+    }
+
+    .stat strong {
+      font-size: 1.75rem;
+      line-height: 1;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 0.72rem;
+      line-height: 1.15;
+    }
+
+    .result-message {
+      min-height: 24px;
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-weight: 750;
+    }
+
+    .play-again {
+      width: 100%;
+      min-height: 52px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--green);
+      color: white;
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 850;
+      cursor: pointer;
+    }
+
+    .play-again:active { filter: brightness(0.92); }
+
+    @media (max-height: 700px) {
+      main { padding-top: 4px; }
+      .board-wrap { min-height: 290px; }
+      .board { width: min(64vw, 290px); height: min(66vh, 348px); }
+      .key { height: 46px; }
+      .keyboard { gap: 5px; }
+    }
+
+    @media (min-width: 700px) and (min-height: 700px) {
+      .board { width: 350px; height: 420px; }
+      .key { height: 58px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <button class="icon-button" id="statsButton" aria-label="Open statistics" title="Statistics">#</button>
+      <h1 class="title">Five Letter</h1>
+      <button class="icon-button" id="helpButton" aria-label="How to play" title="How to play">?</button>
+    </header>
+
+    <main>
+      <div class="board-wrap">
+        <div class="board" id="board" aria-label="Word puzzle board"></div>
+      </div>
+      <div class="keyboard" id="keyboard" aria-label="On-screen keyboard"></div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <div class="modal">
+      <h2 id="statsTitle">Statistics</h2>
+      <div class="stats">
+        <div class="stat"><strong id="gamesPlayed">0</strong><span>Games<br>Played</span></div>
+        <div class="stat"><strong id="winPercent">0%</strong><span>Win %</span></div>
+        <div class="stat"><strong id="currentStreak">0</strong><span>Current<br>Streak</span></div>
+      </div>
+      <p class="result-message" id="resultMessage"></p>
+      <button class="play-again" id="playAgain">Play Again</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal">
+      <h2 id="helpTitle">How to Play</h2>
+      <p class="result-message">Guess the 5-letter word in six tries. Tiles and keys show how close you are.</p>
+      <button class="play-again" id="closeHelp">Got it</button>
+    </div>
+  </div>
+
+  <script>
+    const WORDS = [
+      "about","above","abuse","actor","acute","admit","adopt","adult","after","again",
+      "agent","agree","ahead","alarm","album","alert","alien","align","alive","allow",
+      "alone","along","alter","angel","anger","angle","angry","apart","apple","apply",
+      "arena","argue","arise","array","aside","asset","audio","avoid","award","aware",
+      "badly","baker","basic","basis","beach","began","begin","being","below","bench",
+      "birth","black","blade","blame","blank","blast","blend","blind","block","blood",
+      "board","brain","brave","bread","break","brick","brief","bring","broad","brown",
+      "brush","build","buyer","cabin","candy","carry","catch","cause","chain","chair",
+      "charm","chart","chase","cheap","check","cheer","chess","chief","child","claim",
+      "class","clean","clear","click","climb","clock","close","cloud","coach","coast",
+      "color","comic","coral","could","count","court","cover","crack","craft","crash",
+      "cream","crime","cross","crowd","crown","cycle","daily","dance","dated",
+      "death","debut","delay","depth","doing","doubt","dozen","draft","drama","dream",
+      "dress","drink","drive","earth","elite","empty","enemy","enjoy","enter","entry",
+      "equal","error","event","every","exact","exist","extra","faith","false","fault",
+      "field","fight","final","first","flame","flash","floor","focus","force","forty",
+      "forum","found","frame","fresh","front","fruit","funny","giant","given","glass",
+      "globe","glory","grace","grade","grain","grand","grant","grass","great","green",
+      "group","grown","guard","guess","guest","guide","happy","heart","heavy","honey",
+      "horse","hotel","house","human","ideal","image","imply","index","inner","input",
+      "issue","jelly","jewel","joint","judge","juice","known","label","large","laser",
+      "later","laugh","layer","learn","least","leave","legal","level","light","limit",
+      "local","logic","loose","lover","lucky","lunch","magic","major","maker","march",
+      "match","maybe","mayor","metal","meter","model","money","month","moral","motor",
+      "mount","mouse","mouth","movie","music","never","night","noble","noise","north",
+      "novel","nurse","occur","ocean","offer","often","order","other","ought","paint",
+      "panel","paper","party","peace","phase","phone","photo","piece","pilot","pitch",
+      "place","plain","plane","plant","plate","point","pound","power","press","price",
+      "pride","prime","print","prior","prize","proof","proud","queen","quick","quiet",
+      "radio","raise","range","rapid","ratio","reach","ready","realm","reply","right",
+      "river","round","route","royal","rural","scale","scene","scope","score","sense",
+      "serve","shape","share","sharp","sheet","shelf","shell","shift","shine","shirt",
+      "shock","shoot","short","shown","sight","since","skill","sleep","slice","slide",
+      "small","smart","smile","solid","solve","sound","south","space","spare","speak",
+      "speed","spell","spend","spent","spice","spoke","sport","staff","stage","stand",
+      "start","state","steam","steel","stick","still","stock","stone","store","storm",
+      "story","strip","study","style","sugar","super","sweet","table","teach","thank",
+      "their","theme","there","these","thick","thing","think","third","those","three",
+      "throw","tight","title","toast","today","topic","total","touch","tough","tower",
+      "trace","track","trade","trail","train","treat","trend","trial","truck","truly",
+      "trust","truth","twice","under","union","unity","until","upper","urban","usage",
+      "usual","value","video","visit","vital","voice","waste","watch","water","wheel",
+      "where","which","while","white","whole","woman","world","worry","worth","would",
+      "write","wrong","young","youth","zebra","zesty",
+      "aback","abase","abate","abbey","abbot","abhor","abide","abode","abort","acorn",
+      "adore","adorn","agile","aisle","amaze","amend","amiss","among","ample","amuse",
+      "ankle","annoy","apron","aroma","arrow","arson","attic","avail","awake","awful",
+      "bacon","badge","bagel","balmy","banjo","basal","basin","batch","baton","bathe",
+      "batty","bawdy","beard","beast","berth","bison","bitty","blaze","bleak","bless",
+      "bliss","bloat","boast","bonus","booth","bossy","bound","bowel","boxer","brace",
+      "braid","brand","brass","broth","brute","buddy","buggy","bunch","bunny","burst",
+      "cable","cache","camel","cameo","canal","canoe","canon","cargo","carve","caste",
+      "cedar","cello","chalk","chaos","chasm","cheek","chime","china","chock","choir",
+      "choke","chord","chose","chunk","cigar","civic","civil","clamp","clang","clash",
+      "clerk","cliff","cling","cloak","clown","clung","cobra","cocoa","colon","comet",
+      "couch","cough","coupe","coven","covet","craze","creek","creep","crest","cried",
+      "crisp","crook","crumb","crush","cubic","curry","curse","curve","cutie","dairy",
+      "datum","daunt","dealt","decor","decoy","demon","dense","depot","derby","deter",
+      "devil","diary","digit","disco","ditch","diver","dizzy","dodge","donor","dowel",
+      "drain","drawn","dread","drill","drone","drove","drown","dusty","eager","eagle",
+      "eaten","eater","ebony","elbow","elder","elect","email","ember","enact","endow",
+      "envoy","epoch","essay","ethic","evade","exile","expel","fable","facet","faint",
+      "fairy","fancy","fatal","favor","feast","fetch","fewer","fiber","fever","filet",
+      "filth","finch","flora","flown","fluid","flute","foamy","folly","forgo","forth",
+      "foyer","fraud","freak","freed","friar","fryer","fully","fungi","genre","ghost",
+      "giddy","gloat","golem","golly","goose","gorge","gouge","gravy","grief","grill",
+      "gripe","groan","grove","growl","guilt","hairy","handy","harsh","haste","hatch",
+      "haven","havoc","hazel","hence","hinge","hoist","hound","hover","humid","humor",
+      "hunky","incur","infer","irony","ivory","jazzy","kayak","kebab","knead","kneel",
+      "knelt","knife","knock","koala","labor","lance","latch","latte","leafy","leaky",
+      "leash","lemon","libel","livid","llama","loamy","lobby","locus","lodge","lofty",
+      "lunar","lyric","mania","manor","maple","marry","marsh","mason","matte","maxim",
+      "medal","medic","melon","mercy","merge","merit","merry","midst","mimic","miner",
+      "minor","minus","moist","motel","motif","mourn","muddy","mural","murky","myrrh",
+      "naive","nanny","nasal","nasty","navel","nerdy","newly","niece","ninth","ninja",
+      "notch","nudge","nylon","olive","omega","onion","onset","opera","optic","orbit",
+      "ounce","outer","overt","owner","oxide","ozone","panda","panic","pansy","pants",
+      "papal","pasta","patio","pause","pedal","penal","penny","peril","petal","piano",
+      "pinch","piney","plaid","plank","plead","pluck","plume","plush","poise","porch",
+      "poser","posse","pouch","puffy","pulse","punch","puppy","purge","purse","pushy",
+      "putty","quack","quail","quake","quart","quash","quell","query","quest","queue",
+      "quirk","quota","quote","rabid","radar","rainy","rally","ranch","raven","rebel",
+      "recap","recur","reign","relax","relay","renew","repel","reset","resin","retro",
+      "rhyme","rider","ridge","rifle","rigid","rinse","riser","risky","roast","robin",
+      "rocky","rogue","roomy","rotor","rough","rouse","rowdy","ruler","rusty","saint",
+      "salad","salon","sandy","satin","savor","scald","scant","scary","scorn","scout",
+      "scrap","sedan","seize","shack","shady","shaft","shaky","shame","shank","shard",
+      "shave","shawl","shear","sheen","sheep","sheer","sieve","sigma","silky","silly",
+      "siren","skate","slate","sleek","slept","slush","smoky","snare","snarl","sneer",
+      "sniff","snore","snowy","soapy","solar","sonar","sorry","spade","spark","spawn",
+      "spear","spike","spill","spiny","spite","spoil","spool","spoon","spore","spout",
+      "sprig","spunk","squid","stack","stale","stalk","stall","stamp","stave","steak",
+      "steep","steer","stern","stiff","stoke","stole","stool","stony","strap","straw",
+      "stray","strut","stump","sunny","surge","swami","swamp","swarm","swath","swear",
+      "sweat","swept","swift","swine","swing","swirl","sword","syrup","tango","taunt",
+      "teddy","tempo","tense","tenth","theft","thorn","tiger","timer","timid","tipsy",
+      "tired","titan","torch","torso","toxic","trait","tramp","trash","tread","troll",
+      "troop","trout","tulip","tumor","tummy","tuner","turbo","tutor","twine","twist",
+      "ulcer","ultra","uncle","uncut","unify","utter","valet","vapor","vault","verse",
+      "verge","vicar","vigor","villa","vinyl","viola","virus","vista","vivid","vowel",
+      "wacky","wafer","wagon","waist","waive","waltz","weary","weave","wedge","weird",
+      "whale","wheat","witty","woven","wrath","wreck","wrist","yacht","yearn","yeast",
+      "yield","yodel","yummy","zippy"
+    ];
+
+    const boardEl = document.getElementById("board");
+    const keyboardEl = document.getElementById("keyboard");
+    const toastEl = document.getElementById("toast");
+    const statsModal = document.getElementById("statsModal");
+    const helpModal = document.getElementById("helpModal");
+    const statsKey = "fiveLetterStats";
+
+    let currentRow = 0;
+    let currentGuess = "";
+    let answer = "";
+    let gameOver = false;
+    let isRevealing = false;
+    let toastTimer = null;
+    let stats = loadStats();
+
+    function loadStats() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(statsKey));
+        if (saved && typeof saved.games === "number") {
+          return { games: saved.games, wins: saved.wins || 0, streak: saved.streak || 0 };
+        }
+      } catch (_) {}
+      return { games: 0, wins: 0, streak: 0 };
+    }
+
+    function saveStats() {
+      localStorage.setItem(statsKey, JSON.stringify(stats));
+      updateStatsUI();
+    }
+
+    function updateStatsUI() {
+      document.getElementById("gamesPlayed").textContent = stats.games;
+      document.getElementById("winPercent").textContent =
+        stats.games ? Math.round((stats.wins / stats.games) * 100) + "%" : "0%";
+      document.getElementById("currentStreak").textContent = stats.streak;
+    }
+
+    function buildBoard() {
+      boardEl.innerHTML = "";
+      for (let r = 0; r < 6; r++) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.dataset.row = r;
+        for (let c = 0; c < 5; c++) {
+          const tile = document.createElement("div");
+          tile.className = "tile";
+          tile.dataset.row = r;
+          tile.dataset.col = c;
+          row.appendChild(tile);
+        }
+        boardEl.appendChild(row);
+      }
+    }
+
+    function buildKeyboard() {
+      const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+      keyboardEl.innerHTML = "";
+      rows.forEach((letters, rowIndex) => {
+        const row = document.createElement("div");
+        row.className = "key-row";
+        if (rowIndex === 2) {
+          row.appendChild(makeKey("ENTER", "wide", "Enter"));
+        }
+        letters.split("").forEach(letter => row.appendChild(makeKey(letter, "", letter)));
+        if (rowIndex === 2) {
+          row.appendChild(makeKey("BACK", "wide", "Backspace"));
+        }
+        keyboardEl.appendChild(row);
+      });
+    }
+
+    function makeKey(label, extraClass, action) {
+      const key = document.createElement("button");
+      key.type = "button";
+      key.className = "key " + extraClass;
+      key.textContent = label;
+      key.dataset.key = action;
+      key.setAttribute("aria-label", action === "Backspace" ? "Delete letter" : action);
+      key.addEventListener("click", () => handleKey(action));
+      return key;
+    }
+
+    function getTiles(row) {
+      return boardEl.querySelectorAll(`.tile[data-row="${row}"]`);
+    }
+
+    function handleKey(key) {
+      if (gameOver || isRevealing) return;
+      if (key === "Enter") {
+        submitGuess();
+      } else if (key === "Backspace") {
+        if (currentGuess.length) {
+          currentGuess = currentGuess.slice(0, -1);
+          const tile = getTiles(currentRow)[currentGuess.length];
+          tile.textContent = "";
+          tile.classList.remove("filled");
+        }
+      } else if (/^[A-Za-z]$/.test(key) && currentGuess.length < 5) {
+        const letter = key.toUpperCase();
+        const tile = getTiles(currentRow)[currentGuess.length];
+        tile.textContent = letter;
+        tile.classList.add("filled");
+        currentGuess += letter.toLowerCase();
+      }
+    }
+
+    function submitGuess() {
+      if (currentGuess.length !== 5) {
+        showToast("Not enough letters");
+        shakeRow(currentRow);
+        return;
+      }
+      isRevealing = true;
+      const guess = currentGuess;
+      const states = getGuessStates(guess, answer);
+      const tiles = getTiles(currentRow);
+
+      tiles.forEach((tile, index) => {
+        setTimeout(() => {
+          tile.classList.add("reveal");
+          setTimeout(() => {
+            tile.classList.add(states[index]);
+            updateKey(guess[index].toUpperCase(), states[index]);
+          }, 275);
+        }, index * 180);
+      });
+
+      const revealTime = 5 * 180 + 550;
+      setTimeout(() => {
+        if (guess === answer) {
+          endGame(true);
+        } else if (currentRow === 5) {
+          endGame(false);
+        } else {
+          currentRow++;
+          currentGuess = "";
+          isRevealing = false;
+        }
+      }, revealTime);
+    }
+
+    function getGuessStates(guess, target) {
+      const states = Array(5).fill("absent");
+      const remaining = target.split("");
+
+      for (let i = 0; i < 5; i++) {
+        if (guess[i] === target[i]) {
+          states[i] = "correct";
+          remaining[i] = null;
+        }
+      }
+      for (let i = 0; i < 5; i++) {
+        if (states[i] === "correct") continue;
+        const match = remaining.indexOf(guess[i]);
+        if (match !== -1) {
+          states[i] = "present";
+          remaining[match] = null;
+        }
+      }
+      return states;
+    }
+
+    function updateKey(letter, state) {
+      const key = keyboardEl.querySelector(`[data-key="${letter}"]`);
+      if (!key) return;
+      const priority = { absent: 1, present: 2, correct: 3 };
+      const oldState = key.classList.contains("correct") ? "correct"
+        : key.classList.contains("present") ? "present"
+        : key.classList.contains("absent") ? "absent" : "";
+      if (!oldState || priority[state] > priority[oldState]) {
+        key.classList.remove("correct", "present", "absent");
+        key.classList.add(state);
+      }
+    }
+
+    function shakeRow(row) {
+      getTiles(row).forEach(tile => {
+        tile.classList.remove("shake");
+        void tile.offsetWidth;
+        tile.classList.add("shake");
+      });
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
+    }
+
+    function endGame(won) {
+      gameOver = true;
+      isRevealing = false;
+      stats.games++;
+      if (won) {
+        stats.wins++;
+        stats.streak++;
+        document.getElementById("resultMessage").textContent =
+          currentRow === 0 ? "Incredible!" : currentRow === 1 ? "Excellent!" :
+          currentRow === 2 ? "Great job!" : "You got it!";
+      } else {
+        stats.streak = 0;
+        document.getElementById("resultMessage").textContent = "The word was " + answer.toUpperCase();
+      }
+      saveStats();
+      setTimeout(() => openModal(statsModal), won ? 500 : 250);
+    }
+
+    function openModal(modal) {
+      modal.classList.add("open");
+    }
+
+    function closeModal(modal) {
+      modal.classList.remove("open");
+    }
+
+    function newGame() {
+      closeModal(statsModal);
+      closeModal(helpModal);
+      currentRow = 0;
+      currentGuess = "";
+      gameOver = false;
+      isRevealing = false;
+      answer = WORDS[Math.floor(Math.random() * WORDS.length)];
+      buildBoard();
+      keyboardEl.querySelectorAll(".key").forEach(key =>
+        key.classList.remove("correct", "present", "absent")
+      );
+      document.getElementById("resultMessage").textContent = "";
+    }
+
+    document.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Enter" || event.key === "Backspace" ||
+          /^[a-zA-Z]$/.test(event.key)) {
+        event.preventDefault();
+        handleKey(event.key);
+      }
+    });
+
+    document.getElementById("statsButton").addEventListener("click", () => openModal(statsModal));
+    document.getElementById("helpButton").addEventListener("click", () => openModal(helpModal));
+    document.getElementById("closeHelp").addEventListener("click", () => closeModal(helpModal));
+    document.getElementById("playAgain").addEventListener("click", newGame);
+
+    [statsModal, helpModal].forEach(modal => {
+      modal.addEventListener("click", event => {
+        if (event.target === modal) closeModal(modal);
+      });
+    });
+
+    buildBoard();
+    buildKeyboard();
+    updateStatsUI();
+    newGame();
+  </script>
+</body>
+</html>

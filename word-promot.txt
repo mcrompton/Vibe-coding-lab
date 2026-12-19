@@ -1,0 +1,9 @@
+Create a new single-file web app at word/index.html (inside a new folder named "word" so it does not overwrite my existing index.html).
+
+Build a clean, mobile-first 5-letter Word Puzzle game (Wordle-style) with these features:
+1. A 6-row by 5-column letter grid with smooth flip animations when a guess is submitted.
+2. A built-in list of 100+ common 5-letter English words (no external API needed so it works completely offline).
+3. An on-screen interactive keyboard that updates key colors as you play (green = right letter & spot, yellow = right letter wrong spot, dark gray = not in word). Also support typing on a physical keyboard.
+4. Clear win/loss banner showing the correct word if lost, plus a "Play Again" button to immediately start a new round.
+5. Track "Games Played", "Win %", and "Current Streak" in localStorage so my stats persist across refreshes.
+6. Modern dark-mode design with large, thumb-friendly keys that feel like a native iPhone/iPad app. Pure HTML, CSS, and JavaScript inside word/index.html with no external dependencies.
