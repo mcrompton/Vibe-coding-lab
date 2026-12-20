@@ -3,22 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-  <meta name="theme-color" content="#111318">
+  <meta name="theme-color" content="#163b32">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon.svg">
   <title>Five Letter</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #111318;
-      --surface: #1b1e24;
-      --tile: #242831;
-      --tile-border: #3a3f49;
-      --text: #f7f7f8;
-      --muted: #aeb3bd;
-      --key: #4a4f59;
-      --key-dark: #343841;
-      --green: #538d58;
-      --yellow: #b59f3a;
-      --gray: #3a3a3c;
+      --bg: #163b32;
+      --surface: #f3eadb;
+      --tile: #fbf3e5;
+      --tile-border: #d7c6aa;
+      --text: #fff8eb;
+      --muted: #b8cbbd;
+      --key: #477260;
+      --key-dark: #345848;
+      --green: #36795d;
+      --yellow: #c39a36;
+      --gray: #626d66;
+      --cranberry: #b8464d;
+      --ink: #30362f;
     }
 
     * { box-sizing: border-box; }
@@ -36,7 +41,9 @@
       font-family: Inter, ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       color: var(--text);
       background:
-        radial-gradient(circle at top, rgba(83, 141, 88, 0.08), transparent 24rem),
+        radial-gradient(circle at 16px 18px, rgba(255, 248, 235, 0.18) 1px, transparent 2px) 0 0 / 46px 46px,
+        radial-gradient(circle at 38px 39px, rgba(255, 248, 235, 0.1) 1px, transparent 2px) 0 0 / 64px 64px,
+        radial-gradient(ellipse at 50% 30%, #245044, transparent 58%),
         var(--bg);
       -webkit-tap-highlight-color: transparent;
       user-select: none;
@@ -50,37 +57,64 @@
     }
 
     header {
-      height: 58px;
+      min-height: 72px;
       display: grid;
-      grid-template-columns: 58px 1fr 58px;
+      grid-template-columns: 52px 1fr 52px;
       align-items: center;
-      border-bottom: 1px solid #30343c;
-      padding: env(safe-area-inset-top) 10px 0;
+      position: relative;
+      padding: calc(7px + env(safe-area-inset-top)) 10px 9px;
+      background: rgba(12, 39, 32, 0.62);
+    }
+
+    header::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 5px;
+      background: repeating-linear-gradient(90deg, var(--cranberry) 0 18px, #f1dfbf 18px 22px, #486f58 22px 40px, #f1dfbf 40px 44px);
     }
 
     .title {
       margin: 0;
-      text-align: center;
-      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.18rem;
       font-weight: 850;
-      letter-spacing: 0.14em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
+    }
+
+    .cow-mark { width: 43px; height: 43px; flex: none; }
+
+    .title-copy { display: grid; gap: 2px; text-align: left; }
+
+    .title-copy small {
+      color: #e7c888;
+      font-family: ui-rounded, "SF Pro Rounded", sans-serif;
+      font-size: 0.58rem;
+      font-weight: 800;
+      letter-spacing: 0.13em;
     }
 
     .icon-button {
       width: 44px;
       height: 44px;
-      border: 0;
+      border: 1px solid rgba(255, 248, 235, 0.16);
       border-radius: 50%;
-      color: var(--muted);
-      background: transparent;
+      color: var(--text);
+      background: rgba(255, 248, 235, 0.08);
       cursor: pointer;
       display: grid;
       place-items: center;
       font-size: 1.25rem;
     }
 
-    .icon-button:active { background: rgba(255,255,255,0.07); }
+    .icon-button:active { background: rgba(255, 248, 235, 0.18); }
 
     main {
       min-height: 0;
@@ -124,6 +158,7 @@
       border: 2px solid var(--tile-border);
       border-radius: 7px;
       background: var(--tile);
+      color: var(--ink);
       font-size: clamp(1.55rem, 7vw, 2rem);
       font-weight: 850;
       line-height: 1;
@@ -137,9 +172,9 @@
     }
 
     .tile.reveal { animation: flip 550ms ease forwards; }
-    .tile.correct { border-color: var(--green); background: var(--green); }
-    .tile.present { border-color: var(--yellow); background: var(--yellow); }
-    .tile.absent { border-color: var(--gray); background: var(--gray); }
+    .tile.correct { border-color: var(--green); background: var(--green); color: white; }
+    .tile.present { border-color: var(--yellow); background: var(--yellow); color: var(--ink); }
+    .tile.absent { border-color: var(--gray); background: var(--gray); color: white; }
 
     .tile.shake { animation: shake 380ms ease; }
 
@@ -189,10 +224,10 @@
       box-shadow: inset 0 -2px rgba(0,0,0,0.12);
     }
 
-    .key.wide { flex: 1.55; max-width: 74px; font-size: 0.72rem; }
+    .key.wide { flex: 1.55; max-width: 74px; background: var(--cranberry); font-size: 0.72rem; }
     .key:active { transform: translateY(1px); filter: brightness(1.12); }
     .key.correct { background: var(--green); }
-    .key.present { background: var(--yellow); }
+    .key.present { background: var(--yellow); color: var(--ink); }
     .key.absent { background: var(--key-dark); color: #a6a8ad; }
 
     .toast {
@@ -204,8 +239,8 @@
       transform: translate(-50%, -12px);
       padding: 12px 16px;
       border-radius: 10px;
-      background: #f4f4f5;
-      color: #18191d;
+      background: var(--surface);
+      color: var(--ink);
       font-size: 0.9rem;
       font-weight: 800;
       opacity: 0;
@@ -241,11 +276,12 @@
 
     .modal {
       width: min(92vw, 420px);
-      border: 1px solid #3a3f49;
-      border-radius: 20px;
+      border: 1px solid #d5c4a8;
+      border-radius: 16px;
       background: var(--surface);
+      color: var(--ink);
       padding: 22px;
-      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+      box-shadow: 0 24px 70px rgba(0,0,0,0.38);
       text-align: center;
       transform: translateY(10px) scale(0.98);
       transition: transform 180ms ease;
@@ -279,7 +315,7 @@
     }
 
     .stat span {
-      color: var(--muted);
+      color: #68766b;
       font-size: 0.72rem;
       line-height: 1.15;
     }
@@ -287,7 +323,7 @@
     .result-message {
       min-height: 24px;
       margin: 0 0 16px;
-      color: var(--muted);
+      color: #68766b;
       font-weight: 750;
     }
 
@@ -296,7 +332,7 @@
       min-height: 52px;
       border: 0;
       border-radius: 12px;
-      background: var(--green);
+      background: var(--cranberry);
       color: white;
       font: inherit;
       font-size: 1rem;
@@ -318,13 +354,33 @@
       .board { width: 350px; height: 420px; }
       .key { height: 58px; }
     }
+
+    @media (max-width: 360px) {
+      .title { gap: 5px; font-size: 1.02rem; }
+      .cow-mark { width: 38px; height: 38px; }
+      .title-copy small { font-size: 0.52rem; }
+    }
   </style>
 </head>
 <body>
   <div class="app">
     <header>
       <button class="icon-button" id="statsButton" aria-label="Open statistics" title="Statistics">#</button>
-      <h1 class="title">Five Letter</h1>
+      <h1 class="title">
+        <svg class="cow-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          <path d="M24 45 14 31 5 30 12 49M76 45l10-14 9-1-7 19" fill="#d5b987" stroke="#62452f" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M27 29c1-14 17-22 35-18l17 15-8 9H31z" fill="#b8464d" stroke="#f3eadb" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="79" cy="26" r="7" fill="#fff8eb"/>
+          <path d="M17 53c0-17 13-27 33-27s33 10 33 27v18c0 16-14 25-33 25S17 87 17 71z" fill="#8b6246" stroke="#62452f" stroke-width="4"/>
+          <path d="M19 48 27 38l7 8 8-11 8 10 9-10 7 11 10-7 8 12" fill="#a77b59" stroke="#62452f" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="37" cy="63" rx="4" ry="5" fill="#30251d"/>
+          <ellipse cx="63" cy="63" rx="4" ry="5" fill="#30251d"/>
+          <ellipse cx="50" cy="80" rx="23" ry="14" fill="#e6c9a0"/>
+          <ellipse cx="42" cy="79" rx="3" ry="2.5" fill="#62452f"/>
+          <ellipse cx="58" cy="79" rx="3" ry="2.5" fill="#62452f"/>
+        </svg>
+        <span class="title-copy"><span>Five Letter</span><small>HIGHLAND WORD GAME</small></span>
+      </h1>
       <button class="icon-button" id="helpButton" aria-label="How to play" title="How to play">?</button>
     </header>
 
@@ -721,6 +777,12 @@
     buildKeyboard();
     updateStatsUI();
     newGame();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>

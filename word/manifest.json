@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Five Letter",
+  "short_name": "Five Letter",
+  "description": "A five-letter word guessing game.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#163b32",
+  "theme_color": "#163b32",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
