@@ -332,6 +332,20 @@
       pointer-events: none;
     }
 
+    .library-dashboard-link {
+      position: fixed;
+      z-index: 21;
+      top: 12px;
+      left: 12px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel-strong);
+      color: var(--text);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
     @media (max-width: 760px), (orientation: portrait) and (max-height: 900px) {
       .app {
         grid-template-columns: 1fr;
@@ -399,6 +413,7 @@
   </style>
 </head>
 <body>
+  <a class="library-dashboard-link" href="library-dashboard/index.html">Library Dashboard &rarr;</a>
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <main class="app">

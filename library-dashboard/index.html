@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101522">
+  <title>School Library Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101522;
+      --surface: #181f2f;
+      --surface-raised: #202a3d;
+      --surface-soft: #1b2537;
+      --border: #2d394e;
+      --text: #f0f3fa;
+      --muted: #9daac0;
+      --teal: #63d6c4;
+      --blue: #8bb9ff;
+      --violet: #c3a6ff;
+      --amber: #ffce75;
+      --red: #ff8e9a;
+      --green: #83dfad;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 82% -15%, rgba(86, 128, 207, .16), transparent 36rem),
+        radial-gradient(ellipse at -12% 36%, rgba(61, 190, 166, .08), transparent 32rem),
+        var(--bg);
+      color: var(--text);
+    }
+
+    button, input, select { font: inherit; }
+    button, a, input, select { -webkit-tap-highlight-color: transparent; }
+    button { color: inherit; }
+    a { color: inherit; }
+
+    .shell { width: min(1440px, 100%); margin: 0 auto; padding: 22px clamp(16px, 4vw, 48px) 48px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
+    .back-link { color: var(--muted); font-size: .9rem; text-decoration: none; }
+    .back-link:hover { color: var(--teal); }
+    .privacy-note { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; }
+    .privacy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px rgba(131, 223, 173, .55); }
+
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 27px; }
+    .eyebrow { margin: 0 0 8px; color: var(--teal); font-size: .73rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.35rem); line-height: 1.03; letter-spacing: -.055em; }
+    .hero-copy { max-width: 670px; margin: 12px 0 0; color: var(--muted); line-height: 1.6; }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+    .button {
+      min-height: 42px;
+      padding: 10px 15px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: var(--surface-raised);
+      color: var(--text);
+      cursor: pointer;
+      font-size: .86rem;
+      font-weight: 700;
+      transition: border-color .16s ease, transform .16s ease, background .16s ease;
+    }
+    .button:hover { border-color: #62728e; transform: translateY(-1px); }
+    .button:focus-visible, .tab:focus-visible, .back-link:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 3px;
+    }
+    .button-primary { border-color: transparent; background: var(--teal); color: #0c2021; }
+    .button-primary:hover { background: #86e5d6; }
+    .button-danger { color: #ffb1ba; }
+    .button-small { min-height: 34px; padding: 7px 11px; font-size: .78rem; }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 5px;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: rgba(24, 31, 47, .83);
+      scrollbar-width: thin;
+    }
+    .tab {
+      flex: 0 0 auto;
+      min-height: 42px;
+      padding: 9px 16px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: .86rem;
+      font-weight: 750;
+    }
+    .tab[aria-selected="true"] { background: var(--surface-raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+    .tab-panel { display: none; padding-top: 24px; }
+    .tab-panel.active { display: block; }
+
+    .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin: 0 0 15px; }
+    .section-heading h2 { margin: 0; font-size: 1.15rem; letter-spacing: -.025em; }
+    .section-heading p { margin: 5px 0 0; color: var(--muted); font-size: .84rem; line-height: 1.5; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; }
+    .kpi {
+      min-height: 128px;
+      padding: 19px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(145deg, rgba(32, 42, 61, .95), rgba(24, 31, 47, .94));
+    }
+    .kpi-label { color: var(--muted); font-size: .79rem; font-weight: 700; }
+    .kpi-value { margin-top: 13px; font-size: clamp(1.55rem, 3vw, 2.15rem); font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -.05em; }
+    .kpi-note { margin-top: 5px; color: var(--muted); font-size: .75rem; }
+
+    .chart-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, .9fr); gap: 14px; }
+    .card { min-width: 0; padding: 19px; border: 1px solid var(--border); border-radius: 16px; background: rgba(24, 31, 47, .9); }
+    .chart-card { min-height: 355px; }
+    .chart-wrap { position: relative; height: 275px; margin-top: 12px; }
+    .empty-chart { display: grid; height: 100%; place-items: center; padding: 20px; color: var(--muted); text-align: center; font-size: .88rem; line-height: 1.5; }
+    .panel-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 15px; color: var(--muted); font-size: .78rem; }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .field-select, .field-input {
+      min-height: 40px;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .field-select { min-width: 138px; }
+    .toggle-label { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-size: .82rem; cursor: pointer; }
+    .toggle-label input { width: 17px; height: 17px; accent-color: var(--teal); }
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 13px; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 13px 14px; border-bottom: 1px solid rgba(45, 57, 78, .72); vertical-align: middle; }
+    th { color: var(--muted); background: rgba(32, 42, 61, .7); font-size: .72rem; font-weight: 800; letter-spacing: .055em; text-transform: uppercase; white-space: nowrap; }
+    td { color: #e4e9f2; font-size: .83rem; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgba(139, 185, 255, .035); }
+    .sort-button { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+    .sort-button:hover { color: var(--teal); }
+    .numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .database-name { min-width: 160px; color: var(--text); font-weight: 750; }
+    .publisher { color: var(--muted); }
+    .cost-input { width: 105px; min-height: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 99px; font-size: .7rem; font-weight: 800; white-space: nowrap; }
+    .badge-renew { background: rgba(131, 223, 173, .13); color: var(--green); }
+    .badge-review { background: rgba(255, 206, 117, .13); color: var(--amber); }
+    .badge-low { background: rgba(255, 142, 154, .13); color: var(--red); }
+    .table-empty { padding: 26px; color: var(--muted); text-align: center; line-height: 1.5; }
+    .hint { margin: 11px 0 0; color: var(--muted); font-size: .76rem; line-height: 1.5; }
+
+    .hot-list { display: grid; gap: 12px; }
+    .course-card { overflow: hidden; border: 1px solid var(--border); border-radius: 15px; background: rgba(24, 31, 47, .9); }
+    .course-top { display: flex; align-items: start; justify-content: space-between; gap: 16px; padding: 17px 19px 13px; }
+    .course-title { margin: 0; font-size: 1rem; }
+    .course-meta { margin: 6px 0 0; color: var(--muted); font-size: .76rem; }
+    .priority { padding: 5px 9px; border-radius: 99px; background: rgba(139, 185, 255, .11); color: var(--blue); font-size: .7rem; font-weight: 800; }
+    .course-themes { padding: 0 19px 13px; color: #bac6d8; font-size: .82rem; line-height: 1.55; }
+    .course-columns { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--border); }
+    .course-column { min-width: 0; padding: 15px 19px; }
+    .course-column + .course-column { border-left: 1px solid var(--border); }
+    .course-column h4 { margin: 0 0 10px; color: var(--muted); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+    .match-list { display: grid; gap: 8px; }
+    .match-item { color: #e7edf6; font-size: .8rem; line-height: 1.4; }
+    .match-item small { display: block; margin-top: 3px; color: var(--muted); }
+    .gap-chip { display: inline-block; margin: 0 5px 6px 0; padding: 5px 8px; border: 1px solid rgba(255, 206, 117, .2); border-radius: 7px; color: var(--amber); font-size: .74rem; }
+
+    .import-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+    .import-card { display: flex; flex-direction: column; min-height: 230px; }
+    .import-number { display: grid; width: 31px; height: 31px; place-items: center; margin-bottom: 14px; border-radius: 9px; background: rgba(99, 214, 196, .12); color: var(--teal); font-size: .8rem; font-weight: 800; }
+    .import-card h3 { margin: 0; font-size: 1rem; }
+    .import-card p { margin: 8px 0 14px; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+    .import-card .button { align-self: start; margin-top: auto; }
+    .file-input { display: none; }
+    .import-status { min-height: 22px; margin-top: 12px; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+    .import-status.error { color: var(--red); }
+    .import-status.success { color: var(--green); }
+    .privacy-card { margin-top: 14px; border-color: rgba(99, 214, 196, .22); }
+    .privacy-card strong { color: var(--teal); }
+    .data-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .data-pill { padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); font-size: .75rem; }
+    .toast { position: fixed; z-index: 20; right: 18px; bottom: 18px; max-width: min(420px, calc(100vw - 36px)); padding: 12px 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); box-shadow: 0 10px 40px rgba(0, 0, 0, .35); color: var(--text); font-size: .83rem; line-height: 1.45; }
+    .toast[hidden] { display: none; }
+
+    @media (max-width: 900px) {
+      .hero { align-items: start; flex-direction: column; }
+      .hero-actions { justify-content: flex-start; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .chart-grid { grid-template-columns: 1fr; }
+      .import-grid { grid-template-columns: 1fr; }
+      .import-card { min-height: 190px; }
+    }
+    @media (max-width: 600px) {
+      .shell { padding: 17px 14px 34px; }
+      .topline { align-items: start; margin-bottom: 23px; }
+      .privacy-note { max-width: 150px; align-items: start; text-align: right; line-height: 1.4; }
+      .privacy-dot { flex: 0 0 8px; margin-top: 4px; }
+      .hero-actions { width: 100%; }
+      .hero-actions .button { flex: 1 1 140px; }
+      .kpi-grid { gap: 9px; }
+      .kpi { min-height: 115px; padding: 14px; }
+      .kpi-value { font-size: 1.55rem; }
+      .card { padding: 15px; }
+      .chart-card { min-height: 330px; }
+      .chart-wrap { height: 245px; }
+      .section-heading { align-items: start; flex-direction: column; }
+      .toolbar { width: 100%; }
+      .field-select { flex: 1 1 120px; }
+      .course-columns { grid-template-columns: 1fr; }
+      .course-column + .course-column { border-top: 1px solid var(--border); border-left: 0; }
+      .tab { padding: 9px 12px; font-size: .8rem; }
+      th, td { padding: 11px 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topline">
+      <a class="back-link" href="../index.html">← Back to Lab</a>
+      <span class="privacy-note"><span class="privacy-dot" aria-hidden="true"></span>Private by design · your files stay in this browser</span>
+    </div>
+
+    <header class="hero">
+      <div>
+        <p class="eyebrow">School library · Collection intelligence</p>
+        <h1>Library Dashboard</h1>
+        <p class="hero-copy">Connect your collection, curriculum, and database usage to make thoughtful purchasing and renewal decisions. Your data is processed locally and never uploaded.</p>
+      </div>
+      <div class="hero-actions">
+        <button class="button button-primary" id="sampleButton" type="button">Load Sample Data</button>
+        <button class="button" id="exportButton" type="button">Export Summary (CSV)</button>
+        <button class="button button-danger" id="clearButton" type="button">Clear All Data</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button class="tab" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button>
+      <button class="tab" id="tab-hotlist" type="button" role="tab" aria-selected="false" aria-controls="panel-hotlist">Next Month Hot List</button>
+      <button class="tab" id="tab-roi" type="button" role="tab" aria-selected="false" aria-controls="panel-roi">Database ROI</button>
+      <button class="tab" id="tab-import" type="button" role="tab" aria-selected="false" aria-controls="panel-import">Import Data</button>
+    </nav>
+
+    <main>
+      <section class="tab-panel active" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="kpi-grid">
+          <article class="kpi"><div class="kpi-label">Unique Books Tracked</div><div class="kpi-value" id="kpi-books">0</div><div class="kpi-note" id="kpi-books-note">Across all subject headings</div></article>
+          <article class="kpi"><div class="kpi-label">Top Dewey / Call Number Range</div><div class="kpi-value" id="kpi-range">—</div><div class="kpi-note" id="kpi-range-note">Awaiting collection data</div></article>
+          <article class="kpi"><div class="kpi-label">Total Unique Item Requests</div><div class="kpi-value" id="kpi-requests">0</div><div class="kpi-note">Primary database ROI metric</div></article>
+          <article class="kpi"><div class="kpi-label">Avg Cost per Unique Use</div><div class="kpi-value" id="kpi-cost">$—</div><div class="kpi-note" id="kpi-cost-note">Based on annual database costs</div></article>
+        </div>
+        <div class="chart-grid">
+          <article class="card chart-card">
+            <div class="section-heading">
+              <div><h2>Usage &amp; circulation over time</h2><p>Monthly database requests alongside book circulation recency.</p></div>
+            </div>
+            <div class="chart-wrap" id="trend-wrap"><div class="empty-chart">Load sample data or import a COUNTER report to see monthly trends.</div></div>
+          </article>
+          <article class="card chart-card">
+            <div class="section-heading">
+              <div><h2>Collection topics</h2><p>Most common subject headings and genres.</p></div>
+            </div>
+            <div class="chart-wrap" id="topics-wrap"><div class="empty-chart">Import books or load sample data to see your most represented topics.</div></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="panel-hotlist" role="tabpanel" aria-labelledby="tab-hotlist">
+        <div class="section-heading">
+          <div><h2>Curriculum connections &amp; collection gaps</h2><p>Titles are matched against course themes and core texts using subjects, titles, and genres.</p></div>
+          <div class="toolbar">
+            <select class="field-select" id="departmentFilter" aria-label="Filter by department"><option value="">All departments</option></select>
+            <select class="field-select" id="gradeFilter" aria-label="Filter by grade"><option value="">All grades</option></select>
+          </div>
+        </div>
+        <div class="hot-list" id="hotList"></div>
+      </section>
+
+      <section class="tab-panel" id="panel-roi" role="tabpanel" aria-labelledby="tab-roi">
+        <div class="section-heading">
+          <div><h2>Database ROI</h2><p>Unique Item Requests are the primary cost-per-use measure. Edit annual costs to compare renewal options.</p></div>
+          <label class="toggle-label"><input id="includeDiscovery" type="checkbox"> Include Discovery Layer searches in cost-per-use</label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th><button class="sort-button" data-sort="name" type="button">Database Name</button></th>
+              <th><button class="sort-button" data-sort="platform" type="button">Platform / Publisher</button></th>
+              <th class="numeric"><button class="sort-button" data-sort="direct" type="button">Direct Searches</button></th>
+              <th class="numeric"><button class="sort-button" data-sort="discovery" type="button">Discovery Searches</button></th>
+              <th class="numeric"><button class="sort-button" data-sort="requests" type="button">Unique Item Requests</button></th>
+              <th class="numeric"><button class="sort-button" data-sort="cost" type="button">Annual Cost</button></th>
+              <th class="numeric"><button class="sort-button" data-sort="perUse" type="button">Cost per Use</button></th>
+              <th>Status</th>
+            </tr></thead>
+            <tbody id="roiBody"></tbody>
+          </table>
+        </div>
+        <p class="hint">Status guide: Renew ≤ $10/use · Review ≤ $25/use · Low Use &gt; $25/use or no tracked requests. Discovery searches are shown separately and excluded unless enabled.</p>
+      </section>
+
+      <section class="tab-panel" id="panel-import" role="tabpanel" aria-labelledby="tab-import">
+        <div class="section-heading">
+          <div><h2>Import your data</h2><p>Choose an export from your computer. Files are parsed in this browser; nothing is sent to a server.</p></div>
+          <button class="button button-small" id="sampleImportButton" type="button">Load Sample Data</button>
+        </div>
+        <div class="import-grid">
+          <article class="card import-card">
+            <span class="import-number">01</span>
+            <h3>Physical Books</h3>
+            <p>Follett Destiny .xlsx or .csv. Supports Barcode, Call Number, Author, Title/Subtitle, Subject, Series Volume Number, Series Title, Genre, and Last Circulation Date. Repeated subject rows are merged by barcode/title.</p>
+            <label class="button button-small" for="booksFile">Choose books file</label>
+            <input class="file-input" id="booksFile" type="file" accept=".xlsx,.xls,.csv,.tsv,.txt">
+            <div class="import-status" id="booksStatus" aria-live="polite"></div>
+          </article>
+          <article class="card import-card">
+            <span class="import-number">02</span>
+            <h3>Database Usage</h3>
+            <p>COUNTER 5.1 DR_D1 .txt or .tsv. Detects and skips report metadata, then reads monthly Mmm-yyyy columns and direct, discovery, and unique item request metrics.</p>
+            <label class="button button-small" for="databasesFile">Choose usage file</label>
+            <input class="file-input" id="databasesFile" type="file" accept=".txt,.tsv,.csv">
+            <div class="import-status" id="databasesStatus" aria-live="polite"></div>
+          </article>
+          <article class="card import-card">
+            <span class="import-number">03</span>
+            <h3>Course Curriculum Map</h3>
+            <p>.tsv or .csv. Skips summary banners and detects the header row beginning with Course, Department, Grade, Course Description, Core Texts, Research Themes, Database Subscriptions, Resource Type, Est. Cost, and Priority.</p>
+            <label class="button button-small" for="coursesFile">Choose curriculum file</label>
+            <input class="file-input" id="coursesFile" type="file" accept=".tsv,.csv,.txt">
+            <div class="import-status" id="coursesStatus" aria-live="polite"></div>
+          </article>
+        </div>
+        <article class="card privacy-card">
+          <strong>Privacy-first by design</strong>
+          <p class="hint">Imported data stays in local browser storage on this device. Chart.js, PapaParse, and SheetJS are loaded from their public CDNs; your files and dashboard data are never uploaded. Clearing browser site data also removes the saved dashboard.</p>
+          <div class="data-summary" id="dataSummary"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "school-library-dashboard-v1";
+      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const state = loadStoredState();
+      let trendChart = null;
+      let topicChart = null;
+      let sortState = { key: "name", direction: 1 };
+      let toastTimer = 0;
+
+      function emptyState() {
+        return { books: [], databases: [], courses: [] };
+      }
+
+      function loadStoredState() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          if (!parsed || typeof parsed !== "object") return emptyState();
+          return {
+            books: Array.isArray(parsed.books) ? parsed.books : [],
+            databases: Array.isArray(parsed.databases) ? parsed.databases : [],
+            courses: Array.isArray(parsed.courses) ? parsed.courses : []
+          };
+        } catch (error) {
+          console.error("Could not read saved dashboard data.", error);
+          return emptyState();
+        }
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        } catch (error) {
+          console.error("Could not save dashboard data in this browser.", error);
+          showToast("Could not save data in browser storage. The browser may be out of space; export a summary or clear old data.");
+          return false;
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[char]);
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 5200);
+      }
+
+      function numberValue(value) {
+        if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+        const parsed = Number(String(value ?? "").replace(/[,$\s]/g, ""));
+        return Number.isFinite(parsed) ? parsed : 0;
+      }
+
+      function normalized(value) {
+        return String(value ?? "").trim().toLowerCase().replace(/[\s_-]+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "");
+      }
+
+      function pick(row, ...names) {
+        const keys = Object.keys(row || {});
+        const targets = names.map(normalized);
+        for (const key of keys) {
+          if (targets.includes(normalized(key))) return row[key];
+        }
+        return "";
+      }
+
+      function uniqueStrings(values) {
+        return [...new Set(values.map((value) => String(value ?? "").trim()).filter(Boolean))];
+      }
+
+      function titleKey(value) {
+        return normalized(value).replace(/\s+/g, " ");
+      }
+
+      function importBooks(rows) {
+        const booksById = new Map(state.books.map((book) => [book.id, book]));
+        let accepted = 0;
+        for (const row of rows) {
+          const title = String(pick(row, "Title/Subtitle", "Title", "Title Subtitle")).trim();
+          const barcode = String(pick(row, "Barcode")).trim();
+          if (!title && !barcode) continue;
+          const id = barcode ? `barcode:${barcode}` : `title:${titleKey(title)}|${titleKey(pick(row, "Author"))}`;
+          const book = booksById.get(id) || {
+            id, barcode, callNumber: "", author: "", title, subjects: [], genres: [], seriesTitle: "",
+            seriesVolume: "", lastCirculationDate: ""
+          };
+          book.barcode ||= barcode;
+          book.title ||= title;
+          book.callNumber ||= String(pick(row, "Call Number")).trim();
+          book.author ||= String(pick(row, "Author")).trim();
+          book.seriesTitle ||= String(pick(row, "Series Title")).trim();
+          book.seriesVolume ||= String(pick(row, "Series Volume Number")).trim();
+          book.lastCirculationDate = laterDate(book.lastCirculationDate, String(pick(row, "Last Circulation Date")).trim());
+          book.subjects = uniqueStrings([...book.subjects, ...splitValues(pick(row, "Subject"))]);
+          book.genres = uniqueStrings([...book.genres, ...splitValues(pick(row, "Genre"))]);
+          booksById.set(id, book);
+          accepted++;
+        }
+        state.books = [...booksById.values()];
+        return { accepted, unique: state.books.length };
+      }
+
+      function laterDate(a, b) {
+        if (!a) return b;
+        if (!b) return a;
+        const dateA = Date.parse(a);
+        const dateB = Date.parse(b);
+        return Number.isFinite(dateB) && (!Number.isFinite(dateA) || dateB > dateA) ? b : a;
+      }
+
+      function splitValues(value) {
+        return String(value ?? "").split(/\s*[;|]\s*/).map((part) => part.trim()).filter(Boolean);
+      }
+
+      function splitCourseTerms(value) {
+        return String(value ?? "").split(/\s*[;,|]\s*/).map((part) => part.trim()).filter(Boolean);
+      }
+
+      function monthKey(header) {
+        const match = String(header).trim().match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[- ](20\d{2})$/i);
+        if (!match) return "";
+        const monthIndex = MONTHS.findIndex((month) => month.toLowerCase() === match[1].slice(0, 3).toLowerCase());
+        return monthIndex < 0 ? "" : `${match[2]}-${String(monthIndex + 1).padStart(2, "0")}`;
+      }
+
+      function importDatabases(rows) {
+        const databasesById = new Map(state.databases.map((database) => [database.id, database]));
+        let accepted = 0;
+        for (const row of rows) {
+          const name = String(pick(row, "Database", "Database Name", "Database_Name", "Title")).trim();
+          const platform = String(pick(row, "Platform", "Publisher")).trim();
+          if (!name && !platform) continue;
+          const id = `${titleKey(name || platform)}|${titleKey(platform)}`;
+          const database = databasesById.get(id) || {
+            id, name: name || platform, platform, directSearches: 0, discoverySearches: 0,
+            uniqueRequests: 0, annualCost: null, monthly: {}
+          };
+          database.name ||= name || platform;
+          database.platform ||= platform;
+          const metric = normalized(pick(row, "Metric_Type", "Metric"));
+          const directValue = pick(row, "Searches_Regular", "Searches Regular", "Direct Searches");
+          const discoveryValue = pick(row, "Searches_Automated", "Searches_Federated", "Discovery Searches");
+          const directMetric = metric.includes("searches regular");
+          const discoveryMetric = metric.includes("searches automated") || metric.includes("searches federated");
+          if (directValue !== "") database.directSearches += numberValue(directValue);
+          else if (directMetric) database.directSearches += numberValue(pick(row, "Reporting_Period_Total", "Reporting Period Total", "Total"));
+          if (discoveryValue !== "") database.discoverySearches += numberValue(discoveryValue);
+          else if (discoveryMetric) database.discoverySearches += numberValue(pick(row, "Reporting_Period_Total", "Reporting Period Total", "Total"));
+
+          const monthlyValues = {};
+          for (const [header, value] of Object.entries(row)) {
+            const key = monthKey(header);
+            if (key) monthlyValues[key] = numberValue(value);
+          }
+          const uniqueMetric = metric.includes("unique item requests") || metric.includes("unique item request");
+          const explicitRequests = pick(row, "Unique_Item_Requests", "Unique Item Requests", "Unique_Item_Requests_Total");
+          if (uniqueMetric || explicitRequests !== "") {
+            const amount = explicitRequests !== ""
+              ? numberValue(explicitRequests)
+              : numberValue(pick(row, "Reporting_Period_Total", "Reporting Period Total", "Total")) || Object.values(monthlyValues).reduce((sum, item) => sum + item, 0);
+            database.uniqueRequests += amount;
+            for (const [month, value] of Object.entries(monthlyValues)) {
+              database.monthly[month] = (database.monthly[month] || 0) + value;
+            }
+          } else if (monthlyValues && !metric && pick(row, "Metric_Type", "Metric") === "") {
+            const amount = numberValue(pick(row, "Reporting_Period_Total", "Reporting Period Total"));
+            if (amount && !explicitRequests) database.uniqueRequests += amount;
+          }
+          databasesById.set(id, database);
+          accepted++;
+        }
+        state.databases = [...databasesById.values()];
+        return { accepted, unique: state.databases.length };
+      }
+
+      function importCourses(rows) {
+        const courses = rows.map((row) => ({
+          course: String(pick(row, "Course")).trim(),
+          department: String(pick(row, "Department")).trim(),
+          grade: String(pick(row, "Grade")).trim(),
+          description: String(pick(row, "Course Description")).trim(),
+          coreTexts: String(pick(row, "Core Texts")).trim(),
+          themes: String(pick(row, "Research Themes")).trim(),
+          databases: String(pick(row, "Database Subscriptions")).trim(),
+          resourceType: String(pick(row, "Resource Type")).trim(),
+          estimatedCost: String(pick(row, "Est. Cost", "Estimated Cost")).trim(),
+          priority: String(pick(row, "Priority")).trim()
+        })).filter((course) => course.course || course.themes || course.coreTexts);
+        const keys = new Set(state.courses.map(courseKey));
+        let added = 0;
+        for (const course of courses) {
+          const key = courseKey(course);
+          if (!keys.has(key)) {
+            state.courses.push(course);
+            keys.add(key);
+            added++;
+          }
+        }
+        return { accepted: added, unique: state.courses.length };
+      }
+
+      function courseKey(course) {
+        return [course.course, course.department, course.grade].map(titleKey).join("|");
+      }
+
+      function parseDelimitedRows(text, kind) {
+        if (!window.Papa) throw new Error("PapaParse did not load. Check your connection and reload the page.");
+        const parsed = Papa.parse(text.replace(/^\uFEFF/, ""), { header: false, skipEmptyLines: "greedy", delimiter: "" });
+        if (parsed.errors?.length && parsed.data.length === 0) throw new Error(parsed.errors[0].message);
+        const rows = parsed.data;
+        const normalizeCells = (row) => row.map(normalized);
+        const headerIndex = rows.findIndex((row) => {
+          const cells = normalizeCells(row);
+          if (kind === "courses") {
+            return cells.includes("course") && cells.includes("department") && cells.includes("grade")
+              && cells.includes("course description") && cells.includes("core texts") && cells.includes("research themes")
+              && cells.includes("database subscriptions") && cells.includes("resource type") && cells.includes("priority");
+          }
+          if (kind === "databases") {
+            return cells.includes("database") && (cells.includes("metric type") || cells.includes("unique item requests") || cells.includes("unique item requests total"));
+          }
+          return cells.includes("barcode") && (cells.includes("title subtitle") || cells.includes("title") || cells.includes("title subtitle"));
+        });
+        if (headerIndex < 0) {
+          const expected = kind === "courses" ? "Course, Department, Grade, Course Description, Core Texts, Research Themes" : kind === "databases" ? "Database and Metric_Type" : "Barcode and Title";
+          throw new Error(`Could not find the expected ${expected} header row.`);
+        }
+        const headers = rows[headerIndex].map((cell) => String(cell ?? "").trim());
+        return rows.slice(headerIndex + 1).map((values) => {
+          const row = {};
+          headers.forEach((header, index) => { if (header) row[header] = String(values[index] ?? "").trim(); });
+          return row;
+        }).filter((row) => Object.values(row).some(Boolean));
+      }
+
+      async function readRows(file, kind) {
+        const ext = file.name.split(".").pop().toLowerCase();
+        if ((ext === "xlsx" || ext === "xls") && kind === "books") {
+          if (!window.XLSX) throw new Error("SheetJS did not load. Check your connection and reload the page.");
+          const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          if (!sheet) throw new Error("The workbook has no readable worksheet.");
+          const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" });
+          const headerIndex = matrix.findIndex((row) => {
+            const cells = row.map(normalized);
+            return cells.includes("barcode") && (cells.includes("title subtitle") || cells.includes("title"));
+          });
+          if (headerIndex < 0) throw new Error("Could not find the expected Barcode and Title columns in the workbook.");
+          const headers = matrix[headerIndex].map((cell) => String(cell ?? "").trim());
+          return matrix.slice(headerIndex + 1).map((values) => {
+            const row = {};
+            headers.forEach((header, index) => { if (header) row[header] = String(values[index] ?? "").trim(); });
+            return row;
+          }).filter((row) => Object.values(row).some(Boolean));
+        }
+        return parseDelimitedRows(await file.text(), kind);
+      }
+
+      function currency(value) {
+        if (!Number.isFinite(value)) return "—";
+        return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+      }
+
+      function compactNumber(value) {
+        return new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value || 0);
+      }
+
+      function callRange(callNumber) {
+        const match = String(callNumber ?? "").match(/\d{3}/);
+        if (match) return `${match[0]}s`;
+        const token = String(callNumber ?? "").trim().split(/\s+/)[0];
+        return token ? token.toUpperCase() : "";
+      }
+
+      function bookRangeCounts() {
+        const counts = new Map();
+        for (const book of state.books) {
+          const range = callRange(book.callNumber);
+          if (range) counts.set(range, (counts.get(range) || 0) + 1);
+        }
+        return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      }
+
+      function costPerUse(database) {
+        const denominator = database.uniqueRequests + (document.getElementById("includeDiscovery").checked ? database.discoverySearches : 0);
+        if (database.annualCost == null || !denominator) return null;
+        return database.annualCost / denominator;
+      }
+
+      function statusFor(database) {
+        const perUse = costPerUse(database);
+        if (perUse == null || perUse > 25) return { text: "Low Use", className: "badge-low" };
+        if (perUse <= 10) return { text: "Renew", className: "badge-renew" };
+        return { text: "Review", className: "badge-review" };
+      }
+
+      function renderOverview() {
+        const books = state.books.length;
+        const topRange = bookRangeCounts()[0];
+        const totalRequests = state.databases.reduce((sum, database) => sum + database.uniqueRequests, 0);
+        const pricedDatabases = state.databases.filter((database) => database.annualCost != null);
+        const totalCost = pricedDatabases.reduce((sum, database) => sum + database.annualCost, 0);
+        const allUses = pricedDatabases.reduce((sum, database) => sum + database.uniqueRequests + (document.getElementById("includeDiscovery").checked ? database.discoverySearches : 0), 0);
+        document.getElementById("kpi-books").textContent = compactNumber(books);
+        document.getElementById("kpi-books-note").textContent = `${state.books.reduce((sum, book) => sum + book.subjects.length, 0)} linked subject headings`;
+        document.getElementById("kpi-range").textContent = topRange ? topRange[0] : "—";
+        document.getElementById("kpi-range-note").textContent = topRange ? `${topRange[1]} tracked titles` : "Awaiting collection data";
+        document.getElementById("kpi-requests").textContent = compactNumber(totalRequests);
+        document.getElementById("kpi-cost").textContent = allUses ? currency(totalCost / allUses) : "$—";
+        document.getElementById("kpi-cost-note").textContent = document.getElementById("includeDiscovery").checked ? "Includes unique requests + discovery searches" : "Based on unique item requests";
+        renderCharts();
+      }
+
+      function renderCharts() {
+        if (trendChart) { trendChart.destroy(); trendChart = null; }
+        if (topicChart) { topicChart.destroy(); topicChart = null; }
+        const trendWrap = document.getElementById("trend-wrap");
+        const topicWrap = document.getElementById("topics-wrap");
+        const months = [...new Set(state.databases.flatMap((database) => Object.keys(database.monthly || {})))].sort();
+        const circulation = new Map();
+        for (const book of state.books) {
+          const date = Date.parse(book.lastCirculationDate);
+          if (Number.isFinite(date)) {
+            const key = `${new Date(date).getFullYear()}-${String(new Date(date).getMonth() + 1).padStart(2, "0")}`;
+            circulation.set(key, (circulation.get(key) || 0) + 1);
+          }
+        }
+        const allMonths = [...new Set([...months, ...circulation.keys()])].sort();
+        if (window.Chart && allMonths.length) {
+          trendWrap.innerHTML = '<canvas id="trendChart" aria-label="Monthly database requests and last circulation counts" role="img"></canvas>';
+          const usage = new Map();
+          state.databases.forEach((database) => Object.entries(database.monthly || {}).forEach(([month, value]) => {
+            usage.set(month, (usage.get(month) || 0) + value);
+          }));
+          trendChart = new Chart(document.getElementById("trendChart"), {
+            type: "line",
+            data: {
+              labels: allMonths.map(formatMonth),
+              datasets: [
+                { label: "Unique Item Requests", data: allMonths.map((month) => usage.get(month) || 0), borderColor: "#63d6c4", backgroundColor: "rgba(99,214,196,.12)", tension: .3, fill: true, pointRadius: 3, yAxisID: "y" },
+                { label: "Books last circulated", data: allMonths.map((month) => circulation.get(month) || 0), borderColor: "#8bb9ff", backgroundColor: "rgba(139,185,255,.1)", tension: .3, pointRadius: 3, yAxisID: "y1" }
+              ]
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: "#b9c5d8", usePointStyle: true, boxWidth: 8 } } },
+              scales: {
+                x: { ticks: { color: "#9daac0", maxRotation: 0, autoSkip: true }, grid: { color: "rgba(157,170,192,.08)" } },
+                y: { beginAtZero: true, position: "left", ticks: { color: "#9daac0" }, grid: { color: "rgba(157,170,192,.1)" } },
+                y1: { beginAtZero: true, position: "right", ticks: { color: "#9daac0" }, grid: { drawOnChartArea: false } }
+              }
+            }
+          });
+        } else {
+          trendWrap.innerHTML = `<div class="empty-chart">${state.databases.length || state.books.length ? "Monthly usage or circulation dates were not found in the imported data." : "Load sample data or import a COUNTER report to see monthly trends."}</div>`;
+        }
+
+        const topicCounts = new Map();
+        for (const book of state.books) {
+          for (const topic of [...book.subjects, ...book.genres]) topicCounts.set(topic, (topicCounts.get(topic) || 0) + 1);
+        }
+        const topTopics = [...topicCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10);
+        if (window.Chart && topTopics.length) {
+          topicWrap.innerHTML = '<canvas id="topicsChart" aria-label="Top ten subject headings and genres" role="img"></canvas>';
+          topicChart = new Chart(document.getElementById("topicsChart"), {
+            type: "bar",
+            data: {
+              labels: topTopics.map(([topic]) => topic),
+              datasets: [{ label: "Titles", data: topTopics.map(([, count]) => count), backgroundColor: "#8bb9ff", borderRadius: 5, maxBarThickness: 22 }]
+            },
+            options: {
+              indexAxis: "y", responsive: true, maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                x: { beginAtZero: true, ticks: { color: "#9daac0", precision: 0 }, grid: { color: "rgba(157,170,192,.1)" } },
+                y: { ticks: { color: "#c5cede", autoSkip: false }, grid: { display: false } }
+              }
+            }
+          });
+        } else {
+          topicWrap.innerHTML = '<div class="empty-chart">Import books or load sample data to see your most represented topics.</div>';
+        }
+      }
+
+      function formatMonth(key) {
+        const [year, month] = key.split("-");
+        return `${MONTHS[Number(month) - 1]} ${year}`;
+      }
+
+      function renderRoi() {
+        const body = document.getElementById("roiBody");
+        const sorted = [...state.databases].sort((a, b) => {
+          const key = sortState.key;
+          let left = key === "perUse" ? (costPerUse(a) ?? Infinity) : key === "cost" ? (a.annualCost ?? 0) : key === "direct" ? a.directSearches : key === "discovery" ? a.discoverySearches : key === "requests" ? a.uniqueRequests : String(a[key] || "").toLowerCase();
+          let right = key === "perUse" ? (costPerUse(b) ?? Infinity) : key === "cost" ? (b.annualCost ?? 0) : key === "direct" ? b.directSearches : key === "discovery" ? b.discoverySearches : key === "requests" ? b.uniqueRequests : String(b[key] || "").toLowerCase();
+          if (typeof left === "string") return left.localeCompare(right) * sortState.direction;
+          return (left - right) * sortState.direction;
+        });
+        if (!sorted.length) {
+          body.innerHTML = '<tr><td class="table-empty" colspan="8">No database usage imported yet. Add a COUNTER report or load sample data.</td></tr>';
+          return;
+        }
+        body.innerHTML = sorted.map((database) => {
+          const perUse = costPerUse(database);
+          const status = statusFor(database);
+          const cost = database.annualCost == null ? "" : database.annualCost.toFixed(2);
+          return `<tr>
+            <td class="database-name">${escapeHtml(database.name)}</td>
+            <td class="publisher">${escapeHtml(database.platform || "—")}</td>
+            <td class="numeric">${compactNumber(database.directSearches)}</td>
+            <td class="numeric">${compactNumber(database.discoverySearches)}</td>
+            <td class="numeric">${compactNumber(database.uniqueRequests)}</td>
+            <td class="numeric"><input class="field-input cost-input" type="number" min="0" step="0.01" value="${escapeHtml(cost)}" data-cost-id="${escapeHtml(database.id)}" aria-label="Annual cost for ${escapeHtml(database.name)}"></td>
+            <td class="numeric">${perUse == null ? "—" : currency(perUse)}</td>
+            <td><span class="badge ${status.className}">${status.text}</span></td>
+          </tr>`;
+        }).join("");
+        body.querySelectorAll("[data-cost-id]").forEach((input) => {
+          input.addEventListener("change", () => {
+            const database = state.databases.find((item) => item.id === input.dataset.costId);
+            if (!database) return;
+            database.annualCost = input.value === "" ? null : Math.max(0, numberValue(input.value));
+            persist();
+            render();
+          });
+        });
+      }
+
+      function renderHotList() {
+        const container = document.getElementById("hotList");
+        const departmentFilter = document.getElementById("departmentFilter").value;
+        const gradeFilter = document.getElementById("gradeFilter").value;
+        const courses = state.courses.filter((course) => (!departmentFilter || course.department === departmentFilter) && (!gradeFilter || course.grade === gradeFilter));
+        if (!courses.length) {
+          container.innerHTML = `<div class="card table-empty">${state.courses.length ? "No courses match those filters." : "No curriculum courses imported yet. Load sample data or add a curriculum map in Import Data."}</div>`;
+          return;
+        }
+        container.innerHTML = courses.map((course) => {
+          const terms = uniqueStrings([...splitCourseTerms(course.themes), ...splitCourseTerms(course.coreTexts)]);
+          const matches = state.books.map((book) => {
+            const haystack = normalized([book.title, book.author, ...book.subjects, ...book.genres, book.seriesTitle].join(" "));
+            const matched = terms.filter((term) => {
+              const normalizedTerm = normalized(term);
+              return normalizedTerm.length > 2 && haystack.includes(normalizedTerm);
+            });
+            return matched.length ? { book, matched } : null;
+          }).filter(Boolean).sort((a, b) => b.matched.length - a.matched.length || a.book.title.localeCompare(b.book.title));
+          const matchedTerms = new Set(matches.flatMap((match) => match.matched.map(normalized)));
+          const gaps = terms.filter((term) => !matchedTerms.has(normalized(term)));
+          const matchedHtml = matches.length
+            ? matches.slice(0, 8).map(({ book, matched }) => `<div class="match-item">${escapeHtml(book.title)}${book.author ? ` <small>by ${escapeHtml(book.author)}</small>` : ""}<small>Matched: ${escapeHtml(matched.join(", "))}</small></div>`).join("")
+            : '<div class="match-item">No direct title, subject, or genre matches found.</div>';
+          const gapHtml = gaps.length
+            ? gaps.map((term) => `<span class="gap-chip">${escapeHtml(term)}</span>`).join("")
+            : '<span class="match-item">All listed themes connect to at least one tracked title.</span>';
+          return `<article class="course-card">
+            <div class="course-top">
+              <div><h3 class="course-title">${escapeHtml(course.course || "Untitled course")}</h3><div class="course-meta">${escapeHtml([course.department, course.grade && `Grade ${course.grade}`].filter(Boolean).join(" · ") || "Department / grade not specified")}</div></div>
+              ${course.priority ? `<span class="priority">${escapeHtml(course.priority)} priority</span>` : ""}
+            </div>
+            ${course.themes ? `<div class="course-themes"><strong>Research themes:</strong> ${escapeHtml(course.themes)}</div>` : ""}
+            <div class="course-columns">
+              <div class="course-column"><h4>Relevant collection titles (${matches.length})</h4><div class="match-list">${matchedHtml}</div></div>
+              <div class="course-column"><h4>Potential collection gaps (${gaps.length})</h4>${gapHtml}</div>
+            </div>
+          </article>`;
+        }).join("");
+      }
+
+      function renderFilters() {
+        const department = document.getElementById("departmentFilter");
+        const grade = document.getElementById("gradeFilter");
+        const oldDepartment = department.value;
+        const oldGrade = grade.value;
+        const departments = uniqueStrings(state.courses.map((course) => course.department)).sort();
+        const grades = uniqueStrings(state.courses.map((course) => course.grade)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        department.innerHTML = '<option value="">All departments</option>' + departments.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("");
+        grade.innerHTML = '<option value="">All grades</option>' + grades.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("");
+        if (departments.includes(oldDepartment)) department.value = oldDepartment;
+        if (grades.includes(oldGrade)) grade.value = oldGrade;
+      }
+
+      function renderSummary() {
+        document.getElementById("dataSummary").innerHTML = [
+          `${state.books.length} unique books`,
+          `${state.databases.length} databases`,
+          `${state.courses.length} courses`
+        ].map((text) => `<span class="data-pill">${escapeHtml(text)}</span>`).join("");
+      }
+
+      function render() {
+        renderOverview();
+        renderRoi();
+        renderFilters();
+        renderHotList();
+        renderSummary();
+      }
+
+      function switchTab(tabId) {
+        document.querySelectorAll(".tab").forEach((tab) => tab.setAttribute("aria-selected", String(tab.id === tabId)));
+        document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.getAttribute("aria-labelledby") === tabId));
+        document.getElementById(tabId).focus();
+      }
+
+      function csvCell(value) {
+        let text = String(value ?? "");
+        if (/^[\s]*[=+\-@]/.test(text)) text = `'${text}`;
+        return `"${text.replace(/"/g, '""')}"`;
+      }
+
+      function exportCsv() {
+        const headers = ["Record Type", "Name", "Platform / Publisher", "Direct Searches", "Discovery Searches", "Unique Item Requests", "Annual Cost", "Cost per Use", "Call Number", "Author", "Subjects", "Genres", "Department", "Grade", "Research Themes", "Core Texts", "Priority"];
+        const rows = [];
+        state.databases.forEach((database) => rows.push([
+          "Database", database.name, database.platform, database.directSearches, database.discoverySearches,
+          database.uniqueRequests, database.annualCost ?? "", costPerUse(database) ?? "", "", "", "", "", "", "", "", "", ""
+        ]));
+        state.books.forEach((book) => rows.push([
+          "Book", book.title, "", "", "", "", "", "", book.callNumber, book.author, book.subjects.join("; "), book.genres.join("; "), "", "", "", "", ""
+        ]));
+        state.courses.forEach((course) => rows.push([
+          "Course", course.course, "", "", "", "", course.estimatedCost, "", "", "", "", "", course.department,
+          course.grade, course.themes, course.coreTexts, course.priority
+        ]));
+        const content = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+        const blob = new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "school-library-dashboard-summary.csv";
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast("Summary CSV exported.");
+      }
+
+      function sampleData() {
+        return {
+          books: [
+            { Barcode: "100000001", "Call Number": "305.8 ANG", Author: "Jason Reynolds", "Title/Subtitle": "Look Both Ways: A Tale Told in Ten Blocks", Subject: "Friendship; African American teenagers; Urban life", Genre: "Realistic fiction", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-11-18" },
+            { Barcode: "100000002", "Call Number": "597.3 SWE", Author: "Megan McCarthy", "Title/Subtitle": "Sharks", Subject: "Sharks; Marine biology; Oceanography", Genre: "Nonfiction", "Series Title": "Amazing Animals", "Series Volume Number": "4", "Last Circulation Date": "2026-10-04" },
+            { Barcode: "100000003", "Call Number": "973.7 AND", Author: "Laurie Halse Anderson", "Title/Subtitle": "Chains", Subject: "Slavery; American Revolution; Historical fiction", Genre: "Historical fiction", "Series Title": "Seeds of America", "Series Volume Number": "1", "Last Circulation Date": "2026-09-12" },
+            { Barcode: "100000004", "Call Number": "004.6 HAO", Author: "Gene Luen Yang", "Title/Subtitle": "Secret Coders", Subject: "Computer programming; Logic; Coding", Genre: "Graphic novel", "Series Title": "Secret Coders", "Series Volume Number": "1", "Last Circulation Date": "2026-11-29" },
+            { Barcode: "100000005", "Call Number": "591.5 JEN", Author: "Sy Montgomery", "Title/Subtitle": "The Soul of an Octopus", Subject: "Octopuses; Animal behavior; Marine biology", Genre: "Nonfiction", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-07-22" },
+            { Barcode: "100000006", "Call Number": "741.5 REY", Author: "Jerry Craft", "Title/Subtitle": "New Kid", Subject: "Friendship; Middle school students; Racism", Genre: "Graphic novel", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-12-02" },
+            { Barcode: "100000007", "Call Number": "551.46 BAN", Author: "Nicola Davies", "Title/Subtitle": "The Storm Whale", Subject: "Oceanography; Climate change; Whales", Genre: "Picture book", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-05-14" },
+            { Barcode: "100000008", "Call Number": "940.53 FRE", Author: "Ruth Behar", "Title/Subtitle": "Letters from Cuba", Subject: "Cuba; Immigration; World War, 1939-1945", Genre: "Historical fiction", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-03-08" },
+            { Barcode: "100000009", "Call Number": "519.5 KRA", Author: "Anna Weltman", "Title/Subtitle": "This Is Not a Math Book", Subject: "Mathematics; Geometry; Art", Genre: "Activity book", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-08-30" },
+            { Barcode: "100000010", "Call Number": "398.2 HAMI", Author: "Roshani Chokshi", "Title/Subtitle": "Aru Shah and the End of Time", Subject: "Mythology; Hindu mythology; Friendship", Genre: "Fantasy", "Series Title": "Pandava", "Series Volume Number": "1", "Last Circulation Date": "2026-11-03" },
+            { Barcode: "100000007", "Call Number": "551.46 BAN", Author: "Nicola Davies", "Title/Subtitle": "The Storm Whale", Subject: "Whales; Family life; Environmental protection", Genre: "Picture book", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-05-14" }
+          ],
+          databases: [
+            { Database: "EBSCOhost Research", Platform: "EBSCO", Searches_Regular: "842", Searches_Automated: "215", Unique_Item_Requests: "387", "Jan-2026": "22", "Feb-2026": "28", "Mar-2026": "31", "Apr-2026": "24", "May-2026": "35", "Jun-2026": "17", "Jul-2026": "12", "Aug-2026": "41", "Sep-2026": "48", "Oct-2026": "53", "Nov-2026": "49", "Dec-2026": "27" },
+            { Database: "JSTOR Primary Sources", Platform: "JSTOR", Searches_Regular: "394", Searches_Federated: "128", Unique_Item_Requests: "221", "Jan-2026": "12", "Feb-2026": "17", "Mar-2026": "19", "Apr-2026": "16", "May-2026": "22", "Jun-2026": "11", "Jul-2026": "8", "Aug-2026": "24", "Sep-2026": "29", "Oct-2026": "26", "Nov-2026": "23", "Dec-2026": "14" },
+            { Database: "Gale In Context: Science", Platform: "Gale", Searches_Regular: "617", Searches_Automated: "306", Unique_Item_Requests: "512", "Jan-2026": "32", "Feb-2026": "37", "Mar-2026": "45", "Apr-2026": "39", "May-2026": "46", "Jun-2026": "23", "Jul-2026": "15", "Aug-2026": "48", "Sep-2026": "61", "Oct-2026": "72", "Nov-2026": "58", "Dec-2026": "36" }
+          ],
+          courses: [
+            { Course: "Ocean Systems & Climate", Department: "Science", Grade: "7", "Course Description": "Investigating ocean ecosystems and the impact of a changing climate.", "Core Texts": "The Storm Whale", "Research Themes": "Oceanography; climate change; marine biology; whales", "Database Subscriptions": "Gale In Context: Science; EBSCOhost Research", "Resource Type": "Books and databases", "Est. Cost": "$1,200", Priority: "High" },
+            { Course: "Stories of Revolution", Department: "Social Studies", Grade: "8", "Course Description": "Primary sources and fiction illuminate lives during revolution and migration.", "Core Texts": "Chains; Letters from Cuba", "Research Themes": "American Revolution; immigration; slavery; Cuba", "Database Subscriptions": "JSTOR Primary Sources", "Resource Type": "Books and databases", "Est. Cost": "$850", Priority: "High" },
+            { Course: "Code, Logic & Design", Department: "Technology", Grade: "6", "Course Description": "An introduction to computational thinking, logic, and creative problem solving.", "Core Texts": "Secret Coders", "Research Themes": "Computer programming; coding; logic; robotics", "Database Subscriptions": "EBSCOhost Research", "Resource Type": "Books", "Est. Cost": "$500", Priority: "Medium" },
+            { Course: "Identity & Community", Department: "English Language Arts", Grade: "7", "Course Description": "Reading stories that explore identity, friendship, and belonging.", "Core Texts": "New Kid; Look Both Ways", "Research Themes": "Friendship; racism; middle school; identity", "Database Subscriptions": "EBSCOhost Research", "Resource Type": "Books", "Est. Cost": "$650", Priority: "Medium" },
+            { Course: "Myths Across Cultures", Department: "English Language Arts", Grade: "6", "Course Description": "Comparing myths, heroes, and storytelling traditions.", "Core Texts": "Aru Shah and the End of Time", "Research Themes": "Hindu mythology; mythology; folklore; oral tradition", "Database Subscriptions": "JSTOR Primary Sources", "Resource Type": "Books", "Est. Cost": "$400", Priority: "Medium" }
+          ]
+        };
+      }
+
+      function loadSamples() {
+        if ((state.books.length || state.databases.length || state.courses.length)
+          && !window.confirm("Loading sample data replaces the current dashboard data. Continue?")) return;
+        const sample = sampleData();
+        state.books = [];
+        state.databases = [];
+        state.courses = [];
+        importBooks(sample.books);
+        importDatabases(sample.databases);
+        importCourses(sample.courses);
+        state.databases.forEach((database) => {
+          database.annualCost = database.name.startsWith("EBSCO") ? 1800 : database.name.startsWith("JSTOR") ? 2400 : 2100;
+        });
+        persist();
+        render();
+        showToast("Sample collection, usage, and curriculum data loaded.");
+      }
+
+      async function handleFile(input, kind, statusId) {
+        const file = input.files?.[0];
+        if (!file) return;
+        const status = document.getElementById(statusId);
+        status.className = "import-status";
+        status.textContent = `Reading ${file.name} locally…`;
+        try {
+          const rows = await readRows(file, kind);
+          const result = kind === "books" ? importBooks(rows) : kind === "databases" ? importDatabases(rows) : importCourses(rows);
+          if (!result.accepted) throw new Error("No usable data rows were found. Check the file headers and contents.");
+          persist();
+          render();
+          status.className = "import-status success";
+          status.textContent = `Imported ${result.accepted} row${result.accepted === 1 ? "" : "s"}; ${result.unique} unique ${kind === "books" ? "books" : kind === "databases" ? "databases" : "courses"} now saved.`;
+        } catch (error) {
+          console.error(`Could not import ${kind} file.`, error);
+          status.className = "import-status error";
+          status.textContent = error instanceof Error ? error.message : "The file could not be imported.";
+        } finally {
+          input.value = "";
+        }
+      }
+
+      function clearData() {
+        if (!window.confirm("Clear all imported and sample books, database usage, curriculum data, and saved costs from this browser?")) return;
+        state.books = [];
+        state.databases = [];
+        state.courses = [];
+        persist();
+        document.querySelectorAll(".import-status").forEach((status) => { status.textContent = ""; status.className = "import-status"; });
+        render();
+        showToast("All dashboard data cleared from this browser.");
+      }
+
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => switchTab(tab.id));
+        tab.addEventListener("keydown", (event) => {
+          if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+          event.preventDefault();
+          const tabs = [...document.querySelectorAll(".tab")];
+          const index = tabs.indexOf(tab);
+          const next = tabs[(index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
+          switchTab(next.id);
+        });
+      });
+      document.getElementById("sampleButton").addEventListener("click", loadSamples);
+      document.getElementById("sampleImportButton").addEventListener("click", loadSamples);
+      document.getElementById("exportButton").addEventListener("click", exportCsv);
+      document.getElementById("clearButton").addEventListener("click", clearData);
+      document.getElementById("includeDiscovery").addEventListener("change", render);
+      document.getElementById("departmentFilter").addEventListener("change", renderHotList);
+      document.getElementById("gradeFilter").addEventListener("change", renderHotList);
+      document.querySelectorAll(".sort-button").forEach((button) => button.addEventListener("click", () => {
+        const key = button.dataset.sort;
+        sortState = { key, direction: sortState.key === key ? -sortState.direction : 1 };
+        renderRoi();
+      }));
+      [
+        ["booksFile", "books", "booksStatus"],
+        ["databasesFile", "databases", "databasesStatus"],
+        ["coursesFile", "courses", "coursesStatus"]
+      ].forEach(([inputId, kind, statusId]) => {
+        document.getElementById(inputId).addEventListener("change", (event) => handleFile(event.currentTarget, kind, statusId));
+      });
+
+      render();
+      if (!window.Chart || !window.Papa || !window.XLSX) {
+        showToast("One or more chart/import libraries did not load. Check your internet connection and reload to enable all features.");
+      }
+    })();
+  </script>
+</body>
+</html>

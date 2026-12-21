@@ -1,0 +1,24 @@
+Create a new single-file web app at library-dashboard/index.html inside the "library-dashboard" folder so it does not overwrite my existing apps.
+
+Build a client-side, privacy-first School Library Collection & Curriculum Dashboard designed to help a teacher-librarian make purchasing and renewal decisions. All data processing must happen 100% in the browser with no external backend or server uploads.
+
+Use CDN versions of Chart.js (for charts), PapaParse (for CSV/TSV parsing), and SheetJS/xlsx (for Follett .xlsx uploads).
+
+Include these features:
+1. Navigation tabs: "Overview", "Next Month Hot List", "Database ROI", and "Import Data".
+2. A prominent "Load Sample Data" button with realistic fake school-library data matching the real formats below so I can test immediately.
+3. In the "Import Data" tab, support file picker uploads for:
+   - Physical Books (Follett Destiny .xlsx or .csv): exact columns include Barcode, Call Number, Author, Title/Subtitle, Subject, Series Volume Number, Series Title, Genre, Last Circulation Date. Because Follett repeats a book row once per Subject heading, deduplicate by Barcode/Title when counting unique books/checkouts while keeping all Subject headings linked for topic analysis.
+   - Databases — COUNTER 5.1 DR_D1 (.txt or .tsv, e.g., EBSCO and JSTOR): automatically detect and skip the 14-row metadata header before the data table begins. Parse the monthly columns (Mmm-yyyy) and separate Searches_Automated / Searches_Federated (Discovery Layer) from Searches_Regular (Direct Database Access). Use Unique_Item_Requests as the primary ROI metric.
+   - Course Curriculum Map (.tsv or .csv, e.g., Library Resource Planning.tsv): automatically skip the top summary banner rows until the header row starting with Course, Department, Grade, Course Description, Core Texts, Research Themes, Database Subscriptions, Resource Type, Est. Cost, Priority.
+4. "Overview" tab:
+   - KPI cards: Unique Books Tracked, Top Dewey/Call Number Range, Total Unique Item Requests, and Avg Cost per Unique Use.
+   - Monthly trend chart of database Unique_Item_Requests (and physical circulation recency).
+   - Horizontal bar chart of Top 10 Subject Headings / Genres.
+5. "Next Month Hot List" tab:
+   - Match Course Curriculum "Research Themes" and "Core Texts" against physical book Subjects/Titles and Genres to highlight relevant titles and collection gaps. Filterable by Department and Grade.
+6. "Database ROI" tab:
+   - Sortable table showing Database Name, Platform/Publisher, Direct Searches (Searches_Regular), Discovery Searches (Searches_Automated), Unique_Item_Requests, editable Annual Cost, calculated Cost per Use, and a status badge ("Renew", "Review", "Low Use").
+   - Toggle to include/exclude Discovery Layer searches so they don't skew direct-use comparisons.
+7. Persist imported/sample data in localStorage/IndexedDB with "Clear All Data" and "Export Summary (CSV)" buttons.
+8. Clean, modern dark-mode UI that works comfortably on both iPad and desktop screens, plus a "← Back to Lab" link pointing to ../index.html.
