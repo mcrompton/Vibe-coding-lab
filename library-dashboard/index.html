@@ -281,7 +281,7 @@
 
       <section class="tab-panel" id="panel-hotlist" role="tabpanel" aria-labelledby="tab-hotlist">
         <div class="section-heading">
-          <div><h2>Curriculum connections &amp; collection gaps</h2><p>Titles are matched against course themes and core texts using subjects, titles, and genres.</p></div>
+          <div><h2>Curriculum connections &amp; collection gaps</h2><p id="hotListMonth"></p><p>Titles are matched against course themes and core texts using subjects, titles, and genres.</p></div>
           <div class="toolbar">
             <select class="field-select" id="departmentFilter" aria-label="Filter by department"><option value="">All departments</option></select>
             <select class="field-select" id="gradeFilter" aria-label="Filter by grade"><option value="">All grades</option></select>
@@ -338,7 +338,7 @@
           <article class="card import-card">
             <span class="import-number">03</span>
             <h3>Course Curriculum Map</h3>
-            <p>.tsv or .csv. Skips summary banners and detects the header row beginning with Course, Department, Grade, Course Description, Core Texts, Research Themes, Database Subscriptions, Resource Type, Est. Cost, and Priority.</p>
+            <p>.tsv or .csv. Skips summary banners and detects the curriculum header. Add an optional Course Date/Month column (for example 2027-01-15 or Jan 2027) to include courses on the next-month hot list.</p>
             <label class="button button-small" for="coursesFile">Choose curriculum file</label>
             <input class="file-input" id="coursesFile" type="file" accept=".tsv,.csv,.txt">
             <div class="import-status" id="coursesStatus" aria-live="polite"></div>
@@ -429,6 +429,13 @@
         return "";
       }
 
+      function isBooksHeader(row) {
+        const cells = row.map(normalized);
+        const hasBarcode = cells.some((cell) => ["barcode", "barcode number", "barcode no", "item barcode"].includes(cell));
+        const hasTitle = cells.includes("title") || cells.includes("title subtitle");
+        return hasBarcode && hasTitle;
+      }
+
       function uniqueStrings(values) {
         return [...new Set(values.map((value) => String(value ?? "").trim()).filter(Boolean))];
       }
@@ -442,7 +449,7 @@
         let accepted = 0;
         for (const row of rows) {
           const title = String(pick(row, "Title/Subtitle", "Title", "Title Subtitle")).trim();
-          const barcode = String(pick(row, "Barcode")).trim();
+          const barcode = String(pick(row, "Barcode", "Barcode Number", "Barcode No", "Item Barcode")).trim();
           if (!title && !barcode) continue;
           const id = barcode ? `barcode:${barcode}` : `title:${titleKey(title)}|${titleKey(pick(row, "Author"))}`;
           const book = booksById.get(id) || {
@@ -479,6 +486,42 @@
 
       function splitCourseTerms(value) {
         return String(value ?? "").split(/\s*[;,|]\s*/).map((part) => part.trim()).filter(Boolean);
+      }
+
+      function nextMonthParts(date = new Date()) {
+        return {
+          month: (date.getMonth() + 1) % 12,
+          year: date.getFullYear() + (date.getMonth() === 11 ? 1 : 0)
+        };
+      }
+
+      function courseMonth(value) {
+        const text = String(value ?? "").trim();
+        let match = text.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$/);
+        if (match) return { month: Number(match[2]) - 1, year: Number(match[1]) };
+        match = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+        if (match) {
+          const year = Number(match[3]);
+          return { month: Number(match[1]) - 1, year: year < 100 ? 2000 + year : year };
+        }
+        match = text.match(/^(\d{1,2})[-/](\d{4})$/);
+        if (match) return { month: Number(match[1]) - 1, year: Number(match[2]) };
+        match = text.match(/^\d{1,2}$/);
+        if (match && Number(text) >= 1 && Number(text) <= 12) return { month: Number(text) - 1, year: null };
+        match = text.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i);
+        if (!match) return null;
+        const month = MONTHS.findIndex((name) => name.toLowerCase() === match[1].slice(0, 3).toLowerCase());
+        const year = text.match(/\b(19|20)\d{2}\b/);
+        return month < 0 ? null : { month, year: year ? Number(year[0]) : null };
+      }
+
+      function isNextMonthCourse(course, target = nextMonthParts()) {
+        const scheduled = courseMonth(course.courseDate);
+        return Boolean(scheduled && scheduled.month === target.month && (scheduled.year == null || scheduled.year === target.year));
+      }
+
+      function nextMonthLabel(target = nextMonthParts()) {
+        return `${MONTHS[target.month]} ${target.year}`;
       }
 
       function monthKey(header) {
@@ -543,6 +586,7 @@
           course: String(pick(row, "Course")).trim(),
           department: String(pick(row, "Department")).trim(),
           grade: String(pick(row, "Grade")).trim(),
+          courseDate: String(pick(row, "Course Date/Month", "Course Date", "Course Month", "Scheduled Month", "Start Date", "Date", "Month")).trim(),
           description: String(pick(row, "Course Description")).trim(),
           coreTexts: String(pick(row, "Core Texts")).trim(),
           themes: String(pick(row, "Research Themes")).trim(),
@@ -551,17 +595,21 @@
           estimatedCost: String(pick(row, "Est. Cost", "Estimated Cost")).trim(),
           priority: String(pick(row, "Priority")).trim()
         })).filter((course) => course.course || course.themes || course.coreTexts);
-        const keys = new Set(state.courses.map(courseKey));
-        let added = 0;
+        const coursesByKey = new Map(state.courses.map((course) => [courseKey(course), course]));
+        let accepted = 0;
         for (const course of courses) {
           const key = courseKey(course);
-          if (!keys.has(key)) {
-            state.courses.push(course);
-            keys.add(key);
-            added++;
+          const existing = coursesByKey.get(key);
+          if (!existing) coursesByKey.set(key, course);
+          else {
+            const merged = { ...existing };
+            Object.entries(course).forEach(([field, value]) => { if (value) merged[field] = value; });
+            coursesByKey.set(key, merged);
           }
+          accepted++;
         }
-        return { accepted: added, unique: state.courses.length };
+        state.courses = [...coursesByKey.values()];
+        return { accepted, unique: state.courses.length };
       }
 
       function courseKey(course) {
@@ -570,32 +618,40 @@
 
       function parseDelimitedRows(text, kind) {
         if (!window.Papa) throw new Error("PapaParse did not load. Check your connection and reload the page.");
-        const parsed = Papa.parse(text.replace(/^\uFEFF/, ""), { header: false, skipEmptyLines: "greedy", delimiter: "" });
-        if (parsed.errors?.length && parsed.data.length === 0) throw new Error(parsed.errors[0].message);
-        const rows = parsed.data;
-        const normalizeCells = (row) => row.map(normalized);
-        const headerIndex = rows.findIndex((row) => {
-          const cells = normalizeCells(row);
-          if (kind === "courses") {
-            return cells.includes("course") && cells.includes("department") && cells.includes("grade")
-              && cells.includes("course description") && cells.includes("core texts") && cells.includes("research themes")
-              && cells.includes("database subscriptions") && cells.includes("resource type") && cells.includes("priority");
+        const source = text.replace(/^\uFEFF/, "");
+        const delimiters = ["\t", ",", ""];
+        let lastParseError = "";
+        for (const delimiter of delimiters) {
+          const parsed = Papa.parse(source, { header: false, skipEmptyLines: "greedy", delimiter });
+          if (parsed.errors?.length && parsed.data.length === 0) {
+            lastParseError = parsed.errors[0].message;
+            continue;
           }
-          if (kind === "databases") {
-            return cells.includes("database") && (cells.includes("metric type") || cells.includes("unique item requests") || cells.includes("unique item requests total"));
-          }
-          return cells.includes("barcode") && (cells.includes("title subtitle") || cells.includes("title") || cells.includes("title subtitle"));
-        });
-        if (headerIndex < 0) {
-          const expected = kind === "courses" ? "Course, Department, Grade, Course Description, Core Texts, Research Themes" : kind === "databases" ? "Database and Metric_Type" : "Barcode and Title";
-          throw new Error(`Could not find the expected ${expected} header row.`);
+          const rows = parsed.data;
+          const headerIndex = rows.findIndex((row) => {
+            const cells = row.map(normalized);
+            if (kind === "courses") {
+              return cells.includes("course") && cells.includes("department") && cells.includes("grade")
+                && cells.includes("course description") && cells.includes("core texts") && cells.includes("research themes")
+                && cells.includes("database subscriptions") && cells.includes("resource type") && cells.includes("priority");
+            }
+            if (kind === "databases") {
+              const hasDatabase = cells.some((cell) => ["database", "database name"].includes(cell));
+              return hasDatabase && (cells.includes("metric type") || cells.includes("unique item requests") || cells.includes("unique item requests total"));
+            }
+            return isBooksHeader(row);
+          });
+          if (headerIndex < 0) continue;
+          const headers = rows[headerIndex].map((cell) => String(cell ?? "").trim());
+          return rows.slice(headerIndex + 1).map((values) => {
+            const row = {};
+            headers.forEach((header, index) => { if (header) row[header] = String(values[index] ?? "").trim(); });
+            return row;
+          }).filter((row) => Object.values(row).some(Boolean));
         }
-        const headers = rows[headerIndex].map((cell) => String(cell ?? "").trim());
-        return rows.slice(headerIndex + 1).map((values) => {
-          const row = {};
-          headers.forEach((header, index) => { if (header) row[header] = String(values[index] ?? "").trim(); });
-          return row;
-        }).filter((row) => Object.values(row).some(Boolean));
+        if (lastParseError) throw new Error(`Could not parse the delimited file: ${lastParseError}`);
+        const expected = kind === "courses" ? "Course, Department, Grade, Course Description, Core Texts, Research Themes" : kind === "databases" ? "Database and Metric_Type" : "Barcode and Title";
+        throw new Error(`Could not find the expected ${expected} header row. The file must be comma- or tab-delimited.`);
       }
 
       async function readRows(file, kind) {
@@ -603,20 +659,22 @@
         if ((ext === "xlsx" || ext === "xls") && kind === "books") {
           if (!window.XLSX) throw new Error("SheetJS did not load. Check your connection and reload the page.");
           const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
-          const sheet = workbook.Sheets[workbook.SheetNames[0]];
-          if (!sheet) throw new Error("The workbook has no readable worksheet.");
-          const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: "" });
-          const headerIndex = matrix.findIndex((row) => {
-            const cells = row.map(normalized);
-            return cells.includes("barcode") && (cells.includes("title subtitle") || cells.includes("title"));
-          });
-          if (headerIndex < 0) throw new Error("Could not find the expected Barcode and Title columns in the workbook.");
-          const headers = matrix[headerIndex].map((cell) => String(cell ?? "").trim());
-          return matrix.slice(headerIndex + 1).map((values) => {
-            const row = {};
-            headers.forEach((header, index) => { if (header) row[header] = String(values[index] ?? "").trim(); });
-            return row;
-          }).filter((row) => Object.values(row).some(Boolean));
+          const sheets = workbook.SheetNames.map((name) => ({
+            name,
+            matrix: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: "" })
+          }));
+          for (const { matrix } of sheets) {
+            const headerIndex = matrix.findIndex(isBooksHeader);
+            if (headerIndex < 0) continue;
+            const headers = matrix[headerIndex].map((cell) => String(cell ?? "").trim());
+            return matrix.slice(headerIndex + 1).map((values) => {
+              const row = {};
+              headers.forEach((header, index) => { if (header) row[header] = String(values[index] ?? "").trim(); });
+              return row;
+            }).filter((row) => Object.values(row).some(Boolean));
+          }
+          const checkedSheets = sheets.map(({ name }) => name).join(", ");
+          throw new Error(`Could not find the expected Barcode and Title columns in any worksheet${checkedSheets ? ` (${checkedSheets})` : ""}.`);
         }
         return parseDelimitedRows(await file.text(), kind);
       }
@@ -795,9 +853,18 @@
         const container = document.getElementById("hotList");
         const departmentFilter = document.getElementById("departmentFilter").value;
         const gradeFilter = document.getElementById("gradeFilter").value;
-        const courses = state.courses.filter((course) => (!departmentFilter || course.department === departmentFilter) && (!gradeFilter || course.grade === gradeFilter));
+        const target = nextMonthParts();
+        const monthLabel = nextMonthLabel(target);
+        document.getElementById("hotListMonth").textContent = `Courses scheduled for ${monthLabel}`;
+        const scheduledCourses = state.courses.filter((course) => isNextMonthCourse(course, target));
+        const courses = scheduledCourses.filter((course) => (!departmentFilter || course.department === departmentFilter) && (!gradeFilter || course.grade === gradeFilter));
         if (!courses.length) {
-          container.innerHTML = `<div class="card table-empty">${state.courses.length ? "No courses match those filters." : "No curriculum courses imported yet. Load sample data or add a curriculum map in Import Data."}</div>`;
+          const message = !state.courses.length
+            ? "No curriculum courses imported yet. Load sample data or add a curriculum map in Import Data."
+            : !scheduledCourses.length
+              ? `No courses are scheduled for ${escapeHtml(monthLabel)}. Add a Course Date/Month column to your curriculum map.`
+              : "No courses match those filters.";
+          container.innerHTML = `<div class="card table-empty">${message}</div>`;
           return;
         }
         container.innerHTML = courses.map((course) => {
@@ -820,7 +887,7 @@
             : '<span class="match-item">All listed themes connect to at least one tracked title.</span>';
           return `<article class="course-card">
             <div class="course-top">
-              <div><h3 class="course-title">${escapeHtml(course.course || "Untitled course")}</h3><div class="course-meta">${escapeHtml([course.department, course.grade && `Grade ${course.grade}`].filter(Boolean).join(" · ") || "Department / grade not specified")}</div></div>
+              <div><h3 class="course-title">${escapeHtml(course.course || "Untitled course")}</h3><div class="course-meta">${escapeHtml([course.department, course.grade && `Grade ${course.grade}`, course.courseDate].filter(Boolean).join(" · ") || "Department / grade not specified")}</div></div>
               ${course.priority ? `<span class="priority">${escapeHtml(course.priority)} priority</span>` : ""}
             </div>
             ${course.themes ? `<div class="course-themes"><strong>Research themes:</strong> ${escapeHtml(course.themes)}</div>` : ""}
@@ -874,7 +941,7 @@
       }
 
       function exportCsv() {
-        const headers = ["Record Type", "Name", "Platform / Publisher", "Direct Searches", "Discovery Searches", "Unique Item Requests", "Annual Cost", "Cost per Use", "Call Number", "Author", "Subjects", "Genres", "Department", "Grade", "Research Themes", "Core Texts", "Priority"];
+        const headers = ["Record Type", "Name", "Platform / Publisher", "Direct Searches", "Discovery Searches", "Unique Item Requests", "Annual Cost", "Cost per Use", "Call Number", "Author", "Subjects", "Genres", "Department", "Grade", "Course Date/Month", "Research Themes", "Core Texts", "Priority"];
         const rows = [];
         state.databases.forEach((database) => rows.push([
           "Database", database.name, database.platform, database.directSearches, database.discoverySearches,
@@ -885,7 +952,7 @@
         ]));
         state.courses.forEach((course) => rows.push([
           "Course", course.course, "", "", "", "", course.estimatedCost, "", "", "", "", "", course.department,
-          course.grade, course.themes, course.coreTexts, course.priority
+          course.grade, course.courseDate, course.themes, course.coreTexts, course.priority
         ]));
         const content = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
         const blob = new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" });
@@ -899,6 +966,8 @@
       }
 
       function sampleData() {
+        const nextMonth = nextMonthParts();
+        const sampleDate = (day) => `${nextMonth.year}-${String(nextMonth.month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
         return {
           books: [
             { Barcode: "100000001", "Call Number": "305.8 ANG", Author: "Jason Reynolds", "Title/Subtitle": "Look Both Ways: A Tale Told in Ten Blocks", Subject: "Friendship; African American teenagers; Urban life", Genre: "Realistic fiction", "Series Title": "", "Series Volume Number": "", "Last Circulation Date": "2026-11-18" },
@@ -919,11 +988,11 @@
             { Database: "Gale In Context: Science", Platform: "Gale", Searches_Regular: "617", Searches_Automated: "306", Unique_Item_Requests: "512", "Jan-2026": "32", "Feb-2026": "37", "Mar-2026": "45", "Apr-2026": "39", "May-2026": "46", "Jun-2026": "23", "Jul-2026": "15", "Aug-2026": "48", "Sep-2026": "61", "Oct-2026": "72", "Nov-2026": "58", "Dec-2026": "36" }
           ],
           courses: [
-            { Course: "Ocean Systems & Climate", Department: "Science", Grade: "7", "Course Description": "Investigating ocean ecosystems and the impact of a changing climate.", "Core Texts": "The Storm Whale", "Research Themes": "Oceanography; climate change; marine biology; whales", "Database Subscriptions": "Gale In Context: Science; EBSCOhost Research", "Resource Type": "Books and databases", "Est. Cost": "$1,200", Priority: "High" },
-            { Course: "Stories of Revolution", Department: "Social Studies", Grade: "8", "Course Description": "Primary sources and fiction illuminate lives during revolution and migration.", "Core Texts": "Chains; Letters from Cuba", "Research Themes": "American Revolution; immigration; slavery; Cuba", "Database Subscriptions": "JSTOR Primary Sources", "Resource Type": "Books and databases", "Est. Cost": "$850", Priority: "High" },
-            { Course: "Code, Logic & Design", Department: "Technology", Grade: "6", "Course Description": "An introduction to computational thinking, logic, and creative problem solving.", "Core Texts": "Secret Coders", "Research Themes": "Computer programming; coding; logic; robotics", "Database Subscriptions": "EBSCOhost Research", "Resource Type": "Books", "Est. Cost": "$500", Priority: "Medium" },
-            { Course: "Identity & Community", Department: "English Language Arts", Grade: "7", "Course Description": "Reading stories that explore identity, friendship, and belonging.", "Core Texts": "New Kid; Look Both Ways", "Research Themes": "Friendship; racism; middle school; identity", "Database Subscriptions": "EBSCOhost Research", "Resource Type": "Books", "Est. Cost": "$650", Priority: "Medium" },
-            { Course: "Myths Across Cultures", Department: "English Language Arts", Grade: "6", "Course Description": "Comparing myths, heroes, and storytelling traditions.", "Core Texts": "Aru Shah and the End of Time", "Research Themes": "Hindu mythology; mythology; folklore; oral tradition", "Database Subscriptions": "JSTOR Primary Sources", "Resource Type": "Books", "Est. Cost": "$400", Priority: "Medium" }
+            { Course: "Ocean Systems & Climate", Department: "Science", Grade: "7", "Course Date/Month": sampleDate(3), "Course Description": "Investigating ocean ecosystems and the impact of a changing climate.", "Core Texts": "The Storm Whale", "Research Themes": "Oceanography; climate change; marine biology; whales", "Database Subscriptions": "Gale In Context: Science; EBSCOhost Research", "Resource Type": "Books and databases", "Est. Cost": "$1,200", Priority: "High" },
+            { Course: "Stories of Revolution", Department: "Social Studies", Grade: "8", "Course Date/Month": sampleDate(7), "Course Description": "Primary sources and fiction illuminate lives during revolution and migration.", "Core Texts": "Chains; Letters from Cuba", "Research Themes": "American Revolution; immigration; slavery; Cuba", "Database Subscriptions": "JSTOR Primary Sources", "Resource Type": "Books and databases", "Est. Cost": "$850", Priority: "High" },
+            { Course: "Code, Logic & Design", Department: "Technology", Grade: "6", "Course Date/Month": sampleDate(12), "Course Description": "An introduction to computational thinking, logic, and creative problem solving.", "Core Texts": "Secret Coders", "Research Themes": "Computer programming; coding; logic; robotics", "Database Subscriptions": "EBSCOhost Research", "Resource Type": "Books", "Est. Cost": "$500", Priority: "Medium" },
+            { Course: "Identity & Community", Department: "English Language Arts", Grade: "7", "Course Date/Month": sampleDate(18), "Course Description": "Reading stories that explore identity, friendship, and belonging.", "Core Texts": "New Kid; Look Both Ways", "Research Themes": "Friendship; racism; middle school; identity", "Database Subscriptions": "EBSCOhost Research", "Resource Type": "Books", "Est. Cost": "$650", Priority: "Medium" },
+            { Course: "Myths Across Cultures", Department: "English Language Arts", Grade: "6", "Course Date/Month": sampleDate(24), "Course Description": "Comparing myths, heroes, and storytelling traditions.", "Core Texts": "Aru Shah and the End of Time", "Research Themes": "Hindu mythology; mythology; folklore; oral tradition", "Database Subscriptions": "JSTOR Primary Sources", "Resource Type": "Books", "Est. Cost": "$400", Priority: "Medium" }
           ]
         };
       }

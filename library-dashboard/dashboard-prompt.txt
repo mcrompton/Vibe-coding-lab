@@ -21,4 +21,4 @@ Include these features:
    - Sortable table showing Database Name, Platform/Publisher, Direct Searches (Searches_Regular), Discovery Searches (Searches_Automated), Unique_Item_Requests, editable Annual Cost, calculated Cost per Use, and a status badge ("Renew", "Review", "Low Use").
    - Toggle to include/exclude Discovery Layer searches so they don't skew direct-use comparisons.
 7. Persist imported/sample data in localStorage/IndexedDB with "Clear All Data" and "Export Summary (CSV)" buttons.
-8. Clean, modern dark-mode UI that works comfortably on both iPad and desktop screens, plus a "← Back to Lab" link pointing to ../index.html.
+8. Clean, modern dark-mode UI that works comfortably on both iPad and desktop screens, plus a "← Back to Lab" link pointing to ../index.htm
