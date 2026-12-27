@@ -187,6 +187,7 @@
     .import-status { min-height: 22px; margin-top: 12px; color: var(--muted); font-size: .78rem; line-height: 1.45; }
     .import-status.error { color: var(--red); }
     .import-status.success { color: var(--green); }
+    .import-feedback { margin: 0 0 14px; }
     .privacy-card { margin-top: 14px; border-color: rgba(99, 214, 196, .22); }
     .privacy-card strong { color: var(--teal); }
     .data-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -318,6 +319,7 @@
           <div><h2>Import your data</h2><p>Choose an export from your computer. Files are parsed in this browser; nothing is sent to a server.</p></div>
           <button class="button button-small" id="sampleImportButton" type="button">Load Sample Data</button>
         </div>
+        <div class="import-status import-feedback" id="fileFeedback" aria-live="polite"></div>
         <div class="import-grid">
           <article class="card import-card">
             <span class="import-number">01</span>
@@ -1015,27 +1017,39 @@
         showToast("Sample collection, usage, and curriculum data loaded.");
       }
 
-      async function handleFile(input, kind, statusId) {
-        const file = input.files?.[0];
-        if (!file) return;
-        const status = document.getElementById(statusId);
-        status.className = "import-status";
-        status.textContent = `Reading ${file.name} locally…`;
-        try {
-          const rows = await readRows(file, kind);
-          const result = kind === "books" ? importBooks(rows) : kind === "databases" ? importDatabases(rows) : importCourses(rows);
-          if (!result.accepted) throw new Error("No usable data rows were found. Check the file headers and contents.");
-          persist();
-          render();
-          status.className = "import-status success";
-          status.textContent = `Imported ${result.accepted} row${result.accepted === 1 ? "" : "s"}; ${result.unique} unique ${kind === "books" ? "books" : kind === "databases" ? "databases" : "courses"} now saved.`;
-        } catch (error) {
-          console.error(`Could not import ${kind} file.`, error);
-          status.className = "import-status error";
-          status.textContent = error instanceof Error ? error.message : "The file could not be imported.";
-        } finally {
-          input.value = "";
-        }
+      function bindFileInput(inputId, kind, statusId) {
+        const input = document.getElementById(inputId);
+        input.addEventListener("change", async (event) => {
+          const fileInput = event.currentTarget;
+          const status = document.getElementById(statusId);
+          const feedback = document.getElementById("fileFeedback");
+          try {
+            const file = fileInput.files?.[0];
+            if (!file) return;
+            feedback.className = "import-status import-feedback";
+            feedback.textContent = `Selected: ${file.name}`;
+            status.className = "import-status";
+            status.textContent = `Reading ${file.name} locally…`;
+            const rows = await readRows(file, kind);
+            const result = kind === "books" ? importBooks(rows) : kind === "databases" ? importDatabases(rows) : importCourses(rows);
+            if (!result.accepted) throw new Error("No usable data rows were found. Check the file headers and contents.");
+            persist();
+            render();
+            status.className = "import-status success";
+            status.textContent = `Imported ${result.accepted} row${result.accepted === 1 ? "" : "s"}; ${result.unique} unique ${kind === "books" ? "books" : kind === "databases" ? "databases" : "courses"} now saved.`;
+            feedback.className = "import-status import-feedback success";
+            feedback.textContent = status.textContent;
+          } catch (error) {
+            console.error(`Could not import ${kind} file.`, error);
+            const message = error && typeof error.message === "string" ? error.message : String(error);
+            status.className = "import-status error";
+            status.textContent = message;
+            feedback.className = "import-status import-feedback error";
+            feedback.textContent = message;
+          } finally {
+            fileInput.value = "";
+          }
+        });
       }
 
       function clearData() {
@@ -1072,13 +1086,9 @@
         sortState = { key, direction: sortState.key === key ? -sortState.direction : 1 };
         renderRoi();
       }));
-      [
-        ["booksFile", "books", "booksStatus"],
-        ["databasesFile", "databases", "databasesStatus"],
-        ["coursesFile", "courses", "coursesStatus"]
-      ].forEach(([inputId, kind, statusId]) => {
-        document.getElementById(inputId).addEventListener("change", (event) => handleFile(event.currentTarget, kind, statusId));
-      });
+      bindFileInput("booksFile", "books", "booksStatus");
+      bindFileInput("databasesFile", "databases", "databasesStatus");
+      bindFileInput("coursesFile", "courses", "coursesStatus");
 
       render();
       if (!window.Chart || !window.Papa || !window.XLSX) {
